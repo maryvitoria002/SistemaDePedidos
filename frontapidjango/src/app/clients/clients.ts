@@ -19,6 +19,8 @@ export class Clients implements OnInit {
   error = '';
   success = '';
   loading = false;
+  loadError = false;
+  buscaNome = '';
   nome = '';
   cpf = '';
   email = '';
@@ -27,15 +29,17 @@ export class Clients implements OnInit {
   clienteSelecionado: Cliente | null = null;
   pedidosCliente: Pedido[] = [];
   loadingPedidos = false;
+  errorPedidos = '';
 
   ngOnInit(): void {
     this.carregar();
   }
 
-  carregar(): void {
+  carregar(nome = this.buscaNome): void {
     this.error = '';
+    this.loadError = false;
     this.loading = true;
-    this.clientsApi.list().subscribe({
+    this.clientsApi.list(nome).subscribe({
       next: clientes => {
         this.clientes = clientes;
         this.loading = false;
@@ -43,10 +47,20 @@ export class Clients implements OnInit {
       },
       error: error => {
         this.error = this.errors.map(error);
+        this.loadError = true;
         this.loading = false;
         this.cdr.detectChanges();
       },
     });
+  }
+
+  pesquisar(): void {
+    this.carregar();
+  }
+
+  limparPesquisa(): void {
+    this.buscaNome = '';
+    this.carregar();
   }
 
   criar(): void {
@@ -80,8 +94,8 @@ export class Clients implements OnInit {
   consultarPedidos(cliente: Cliente): void {
     this.clienteSelecionado = cliente;
     this.loadingPedidos = true;
+    this.errorPedidos = '';
     this.pedidosCliente = [];
-    this.error = '';
     this.clientsApi.orders(cliente.id).subscribe({
       next: pedidos => {
         this.pedidosCliente = pedidos;
@@ -89,7 +103,7 @@ export class Clients implements OnInit {
         this.cdr.detectChanges();
       },
       error: error => {
-        this.error = this.errors.map(error);
+        this.errorPedidos = this.errors.map(error);
         this.loadingPedidos = false;
         this.cdr.detectChanges();
       },

@@ -1,5 +1,18 @@
 from django.test import TestCase
+from rest_framework.test import APITestCase
 from .serializers import ProdutoSerializer
+from .models import Produto
+
+
+class ProdutoSearchTests(APITestCase):
+    def test_filtra_produtos_por_nome_parcial_sem_diferenciar_maiusculas(self):
+        Produto.objects.create(nome='Livro de Django', preco='10.00')
+        Produto.objects.create(nome='Caneca', preco='5.00')
+
+        response = self.client.get('/produto/', {'nome': 'livro'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([produto['nome'] for produto in response.data], ['Livro de Django'])
 
 
 class ProdutoSerializerTests(TestCase):

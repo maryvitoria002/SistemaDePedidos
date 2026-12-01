@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Cliente, Pedido } from '../models';
@@ -9,8 +9,10 @@ export class ClientApi {
   private readonly http = inject(HttpClient);
   private readonly config = inject(HttpApiConfig);
 
-  list(): Observable<Cliente[]> {
-    return this.http.get<Cliente[]>(`${this.config.baseUrl}/cliente/`);
+  list(nome = ''): Observable<Cliente[]> {
+    const termo = nome.trim();
+    const options = termo ? { params: new HttpParams().set('nome', termo) } : {};
+    return this.http.get<Cliente[]>(`${this.config.baseUrl}/cliente/`, options);
   }
 
   get(id: string): Observable<Cliente> {

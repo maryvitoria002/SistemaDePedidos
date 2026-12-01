@@ -1,8 +1,13 @@
 <a class="button secondary" routerLink="/pedidos">Voltar aos pedidos</a>
 
-@if (error) { <p class="error">{{ error }}</p> }
+@if (error) { <p class="error" role="alert">{{ error }}</p> }
 
-@if (pedido) {
+@if (loading) {
+  <p class="muted" role="status">Carregando pedido...</p>
+} @else if (loadError) {
+  <p class="error" role="alert">{{ loadError }}</p>
+  <button type="button" class="secondary" (click)="carregar()">Tentar novamente</button>
+} @else if (pedido) {
   <section class="card panel" style="margin-top:16px">
     <div class="toolbar">
       <div>
@@ -35,16 +40,22 @@
             <td>R$ {{ totalProduto(item.produto, item.quantidade) }}</td>
           </tr>
         } @empty {
-          @for (id of pedido.produtos; track id) {
-            <tr>
-              <td>{{ nomeProduto(id) }}</td>
-              <td>1</td>
-              <td>R$ {{ precoUnitario(id) }}</td>
-              <td>R$ {{ precoUnitario(id) }}</td>
-            </tr>
+          @if (pedido.produtos.length) {
+            @for (id of pedido.produtos; track id) {
+              <tr>
+                <td>{{ nomeProduto(id) }}</td>
+                <td>1</td>
+                <td>R$ {{ precoUnitario(id) }}</td>
+                <td>R$ {{ precoUnitario(id) }}</td>
+              </tr>
+            }
+          } @else {
+            <tr><td colspan="4" class="muted">Este pedido não possui produtos.</td></tr>
           }
         }
       </tbody>
     </table>
   </section>
+} @else {
+  <p class="muted" role="status">Pedido não encontrado.</p>
 }

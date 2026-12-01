@@ -20,6 +20,8 @@ export class Products implements OnInit {
   error = '';
   success = '';
   loading = false;
+  loadError = false;
+  buscaNome = '';
   nome = '';
   preco = '';
   tipo: 'FISICO' | 'DIGITAL' = 'FISICO';
@@ -31,10 +33,11 @@ export class Products implements OnInit {
     this.carregar();
   }
 
-  carregar(): void {
+  carregar(nome = this.buscaNome): void {
     this.error = '';
+    this.loadError = false;
     this.loading = true;
-    this.productsApi.list().subscribe({
+    this.productsApi.list(nome).subscribe({
       next: produtos => {
         this.produtos = produtos;
         this.loading = false;
@@ -42,10 +45,20 @@ export class Products implements OnInit {
       },
       error: error => {
         this.error = this.errors.map(error);
+        this.loadError = true;
         this.loading = false;
         this.cdr.detectChanges();
       },
     });
+  }
+
+  pesquisar(): void {
+    this.carregar();
+  }
+
+  limparPesquisa(): void {
+    this.buscaNome = '';
+    this.carregar();
   }
 
   criar(): void {

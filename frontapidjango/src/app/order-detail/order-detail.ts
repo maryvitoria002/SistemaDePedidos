@@ -23,14 +23,27 @@ export class OrderDetail implements OnInit {
   cliente?: Cliente;
   produtos: Produto[] = [];
   error = '';
+  loadError = '';
+  loading = false;
 
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (!id) return;
+    this.carregar();
+  }
 
+  carregar(): void {
+    const id = this.route.snapshot.paramMap.get('id');
+    this.error = '';
+    this.loadError = '';
+    if (!id) {
+      this.loadError = 'Pedido não informado.';
+      return;
+    }
+
+    this.loading = true;
     this.ordersApi.get(id).subscribe({
       next: pedido => {
         this.pedido = pedido;
+        this.loading = false;
         this.clientsApi.get(pedido.cliente).subscribe({
           next: cliente => {
             this.cliente = cliente;
@@ -41,7 +54,8 @@ export class OrderDetail implements OnInit {
         this.cdr.detectChanges();
       },
       error: error => {
-        this.error = this.errors.map(error);
+        this.loadError = this.errors.map(error);
+        this.loading = false;
         this.cdr.detectChanges();
       },
     });

@@ -14,7 +14,8 @@ service = ProdutoService()
 # listar produtos
 @api_view(['GET'])
 def produto_list(request):
-    serializer = ProdutoSerializer(service.listar(), many=True)
+    nome = request.query_params.get('nome', '').strip()
+    serializer = ProdutoSerializer(service.listar(nome), many=True)
     return Response(serializer.data, status=status.HTTP_200_OK)
 
 # obter produto por ID

@@ -11,12 +11,6 @@
 @if (error) { <p class="error">{{ error }}</p> }
 @if (success) { <p class="success">{{ success }}</p> }
 
-@if (loading) {
-  <p class="muted">Carregando produtos...</p>
-} @else if (error) {
-  <button type="button" class="secondary" (click)="carregar()">Tentar novamente</button>
-}
-
 @if (showForm) {
   <form class="card" (ngSubmit)="criar()">
     <h2>Novo produto</h2>
@@ -40,20 +34,38 @@
   </form>
 }
 
-<div class="grid">
-  @for (produto of produtos; track produto.id) {
-    <article class="card product-card">
-      <span class="badge">{{ produto.tipo }}</span>
-      <h2>{{ produto.nome }}</h2>
-      <p class="price">R$ {{ produto.preco }}</p>
-      @if (produto.tipo === 'FISICO') {
-        <p class="muted">Estoque: {{ produto.estoque }} · Peso: {{ produto.peso }} kg</p>
-      } @else {
-        <p class="muted">Arquivo: {{ produto.tamanho_arquivo }} MB</p>
-      }
-      <a class="button" [routerLink]="['/produto', produto.id]">Ver produto</a>
-    </article>
-  } @empty {
-    <p class="muted">Nenhum produto encontrado.</p>
+<form class="search-form" (ngSubmit)="pesquisar()">
+  <label for="busca-produto">Pesquisar por nome</label>
+  <input id="busca-produto" [(ngModel)]="buscaNome" name="buscaNome" />
+  <button type="submit">Pesquisar</button>
+  @if (buscaNome) {
+    <button type="button" class="secondary" (click)="limparPesquisa()">Limpar</button>
   }
-</div>
+</form>
+
+@if (loading) {
+  <p class="muted" role="status">Carregando produtos...</p>
+} @else if (loadError) {
+  <p class="muted">Não foi possível carregar os produtos.</p>
+  <button type="button" class="secondary" (click)="carregar()">Tentar novamente</button>
+} @else if (produtos.length) {
+  <div class="grid">
+    @for (produto of produtos; track produto.id) {
+      <article class="card product-card">
+        <span class="badge">{{ produto.tipo }}</span>
+        <h2>{{ produto.nome }}</h2>
+        <p class="price">R$ {{ produto.preco }}</p>
+        @if (produto.tipo === 'FISICO') {
+          <p class="muted">Estoque: {{ produto.estoque }} · Peso: {{ produto.peso }} kg</p>
+        } @else {
+          <p class="muted">Arquivo: {{ produto.tamanho_arquivo }} MB</p>
+        }
+        <a class="button" [routerLink]="['/produto', produto.id]">Ver produto</a>
+      </article>
+    }
+  </div>
+} @else {
+  <p class="muted" role="status">
+    {{ buscaNome ? 'Nenhum produto encontrado para essa pesquisa.' : 'Nenhum produto cadastrado.' }}
+  </p>
+}

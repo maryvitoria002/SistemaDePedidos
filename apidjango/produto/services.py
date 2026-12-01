@@ -9,8 +9,11 @@ class ProdutoRepository:
     def __init__(self, manager=None):
         self.manager = manager or Produto.objects
 
-    def listar(self):
-        return self.manager.all()
+    def listar(self, nome=''):
+        produtos = self.manager.all()
+        if nome:
+            produtos = produtos.filter(nome__icontains=nome)
+        return produtos
 
     def buscar(self, produto_id):
         return self.manager.get(pk=produto_id)
@@ -26,8 +29,8 @@ class ProdutoService:
     def __init__(self, repository=None):
         self.repository = repository or ProdutoRepository()
 
-    def listar(self):
-        return self.repository.listar()
+    def listar(self, nome=''):
+        return self.repository.listar(nome)
 
     def buscar(self, produto_id):
         return self.repository.buscar(produto_id)

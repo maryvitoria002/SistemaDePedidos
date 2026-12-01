@@ -1,7 +1,19 @@
 from django.test import TestCase
+from rest_framework.test import APITestCase
 from .serializers import ClienteSerializer
 from .models import Cliente
 from pedido.models import Pedido
+
+
+class ClienteSearchTests(APITestCase):
+    def test_filtra_clientes_por_nome_parcial_sem_diferenciar_maiusculas(self):
+        Cliente.objects.create(nome='Maria Silva', email='maria@example.com')
+        Cliente.objects.create(nome='Joao Souza', email='joao@example.com')
+
+        response = self.client.get('/cliente/', {'nome': 'maria'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([cliente['nome'] for cliente in response.data], ['Maria Silva'])
 
 
 class ClienteSerializerTests(TestCase):

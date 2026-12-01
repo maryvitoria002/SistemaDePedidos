@@ -1,4 +1,5 @@
 from django.test import TestCase
+from rest_framework.test import APITestCase
 from decimal import Decimal
 from cliente.models import Cliente
 from produto.models import Produto
@@ -6,6 +7,86 @@ from .models import Pedido
 from .services import PedidoService
 from .discounts import DescontoComercial
 from .payments import PaymentFactory
+
+
+class PedidoSearchTests(APITestCase):
+    def test_filtra_pedidos_por_cliente_e_status(self):
+        maria = Cliente.objects.create(nome='Maria', email='maria-filter@example.com')
+        joao = Cliente.objects.create(nome='Joao', email='joao-filter@example.com')
+        Pedido.objects.create(cliente=maria, status='CRIADO')
+        Pedido.objects.create(cliente=maria, status='PAGO')
+        Pedido.objects.create(cliente=joao, status='CRIADO')
+
+        response = self.client.get('/pedido/', {
+            'cliente': str(maria.id),
+            'status': 'CRIADO',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data['results']), 1)
+        self.assertEqual(response.data['results'][0]['cliente'], maria.id)
+        self.assertEqual(response.data['results'][0]['status'], 'CRIADO')
+
+    def test_filtra_pedidos_apenas_por_status(self):
+        maria = Cliente.objects.create(nome='Maria', email='maria-status@example.com')
+        Pedido.objects.create(cliente=maria, status='CRIADO')
+        Pedido.objects.create(cliente=maria, status='CANCELADO')
+
+        response = self.client.get('/pedido/', {'status': 'CANCELADO'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [pedido['status'] for pedido in response.data['results']],
+            ['CANCELADO'],
+        )
+
+    def test_pagina_lista_pedidos_com_metadados(self):
+        cliente = Cliente.objects.create(
+            nome='Maria',
+            email='maria-pagination@example.com',
+        )
+        for _ in range(12):
+            Pedido.objects.create(cliente=cliente)
+
+        primeira_pagina = self.client.get('/pedido/')
+        segunda_pagina = self.client.get('/pedido/', {'page': 2})
+
+        self.assertEqual(primeira_pagina.status_code, 200)
+        self.assertEqual(primeira_pagina.data['count'], 12)
+        self.assertIsNone(primeira_pagina.data['previous'])
+        self.assertIsNotNone(primeira_pagina.data['next'])
+        self.assertEqual(len(primeira_pagina.data['results']), 10)
+
+        self.assertEqual(segunda_pagina.status_code, 200)
+        self.assertEqual(len(segunda_pagina.data['results']), 2)
+        self.assertIsNotNone(segunda_pagina.data['previous'])
+        self.assertIsNone(segunda_pagina.data['next'])
+
+    def test_filtros_sao_aplicados_antes_da_paginacao(self):
+        cliente = Cliente.objects.create(
+            nome='Maria',
+            email='maria-filter-pagination@example.com',
+        )
+        outro_cliente = Cliente.objects.create(
+            nome='Joao',
+            email='joao-filter-pagination@example.com',
+        )
+        for _ in range(11):
+            Pedido.objects.create(cliente=cliente, status='CRIADO')
+        Pedido.objects.create(cliente=cliente, status='PAGO')
+        Pedido.objects.create(cliente=outro_cliente, status='CRIADO')
+
+        response = self.client.get('/pedido/', {
+            'cliente': str(cliente.id),
+            'status': 'CRIADO',
+            'page': 2,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['count'], 11)
+        self.assertEqual(len(response.data['results']), 1)
+        self.assertEqual(response.data['results'][0]['cliente'], cliente.id)
+        self.assertEqual(response.data['results'][0]['status'], 'CRIADO')
 
 
 class PedidoServiceTests(TestCase):
