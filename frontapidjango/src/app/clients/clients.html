@@ -11,60 +11,89 @@
 @if (error) { <p class="error">{{ error }}</p> }
 @if (success) { <p class="success">{{ success }}</p> }
 
-@if (loading) {
-  <p class="muted">Carregando clientes...</p>
-} @else if (error) {
-  <button type="button" class="secondary" (click)="carregar()">Tentar novamente</button>
-}
-
 @if (showForm) {
-  <form class="card" (ngSubmit)="criar()">
+  <form class="card" [formGroup]="form" (ngSubmit)="criar()" (input)="limparErroServidor()">
     <h2>Novo cliente</h2>
     <div class="form-grid">
-      <label>Nome<input [(ngModel)]="nome" name="nome" required /></label>
-      <label>CPF<input [(ngModel)]="cpf" name="cpf" maxlength="11" /></label>
-      <label>Email<input type="email" [(ngModel)]="email" name="email" required /></label>
-      <label>Telefone<input [(ngModel)]="telefone" name="telefone" maxlength="20" /></label>
-      <label>Tipo
-        <select [(ngModel)]="tipo" name="tipo">
+      <label for="cliente-nome">Nome
+        <input id="cliente-nome" formControlName="nome" aria-describedby="cliente-nome-erro" />
+        @if (erroCampo('nome')) { <small id="cliente-nome-erro" class="field-error" role="alert">{{ erroCampo('nome') }}</small> }
+      </label>
+      <label for="cliente-cpf">CPF
+        <input id="cliente-cpf" formControlName="cpf" maxlength="11" aria-describedby="cliente-cpf-erro" />
+        @if (erroCampo('cpf')) { <small id="cliente-cpf-erro" class="field-error" role="alert">{{ erroCampo('cpf') }}</small> }
+      </label>
+      <label for="cliente-email">Email
+        <input id="cliente-email" type="email" formControlName="email" aria-describedby="cliente-email-erro" />
+        @if (erroCampo('email')) { <small id="cliente-email-erro" class="field-error" role="alert">{{ erroCampo('email') }}</small> }
+      </label>
+      <label for="cliente-telefone">Telefone
+        <input id="cliente-telefone" formControlName="telefone" maxlength="20" aria-describedby="cliente-telefone-erro" />
+        @if (erroCampo('telefone')) { <small id="cliente-telefone-erro" class="field-error" role="alert">{{ erroCampo('telefone') }}</small> }
+      </label>
+      <label for="cliente-tipo">Tipo
+        <select id="cliente-tipo" formControlName="tipo">
           <option value="COMUM">Comum</option>
           <option value="VIP">VIP</option>
         </select>
       </label>
     </div>
-    <button type="submit">Criar cliente</button>
+    <button type="submit" [disabled]="form.invalid || saving">
+      {{ saving ? 'Salvando...' : 'Criar cliente' }}
+    </button>
   </form>
 }
 
-<table style="margin-top: 16px">
-  <thead>
-    <tr><th>Nome</th><th>Email</th><th>Telefone</th><th>Tipo</th><th></th></tr>
-  </thead>
-  <tbody>
-    @for (cliente of clientes; track cliente.id) {
-      <tr>
-        <td>{{ cliente.nome }}</td>
-        <td>{{ cliente.email }}</td>
-        <td>{{ cliente.telefone || '-' }}</td>
-        <td><span class="badge">{{ cliente.tipo }}</span></td>
-        <td>
-          <div class="actions">
-            <button type="button" class="secondary" (click)="consultarPedidos(cliente)">Ver pedidos</button>
-            <button type="button" class="danger" (click)="excluir(cliente)">Excluir</button>
-          </div>
-        </td>
-      </tr>
-    } @empty {
-      <tr><td colspan="5" class="muted">Nenhum cliente encontrado.</td></tr>
-    }
-  </tbody>
-</table>
+<form class="search-form" (ngSubmit)="pesquisar()">
+  <label for="busca-cliente">Pesquisar por nome</label>
+  <input id="busca-cliente" [(ngModel)]="buscaNome" name="buscaNome" />
+  <button type="submit">Pesquisar</button>
+  @if (buscaNome) {
+    <button type="button" class="secondary" (click)="limparPesquisa()">Limpar</button>
+  }
+</form>
+
+@if (loading) {
+  <p class="muted" role="status">Carregando clientes...</p>
+} @else if (loadError) {
+  <p class="muted">Não foi possível carregar os clientes.</p>
+  <button type="button" class="secondary" (click)="carregar()">Tentar novamente</button>
+} @else if (clientes.length) {
+  <table style="margin-top: 16px">
+    <thead>
+      <tr><th>Nome</th><th>Email</th><th>Telefone</th><th>Tipo</th><th></th></tr>
+    </thead>
+    <tbody>
+      @for (cliente of clientes; track cliente.id) {
+        <tr>
+          <td>{{ cliente.nome }}</td>
+          <td>{{ cliente.email }}</td>
+          <td>{{ cliente.telefone || '-' }}</td>
+          <td><span class="badge">{{ cliente.tipo }}</span></td>
+          <td>
+            <div class="actions">
+              <button type="button" class="secondary" (click)="consultarPedidos(cliente)">Ver pedidos</button>
+              <button type="button" class="danger" (click)="excluir(cliente)">Excluir</button>
+            </div>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+} @else {
+  <p class="muted" role="status">
+    {{ buscaNome ? 'Nenhum cliente encontrado para essa pesquisa.' : 'Nenhum cliente cadastrado.' }}
+  </p>
+}
 
 @if (clienteSelecionado) {
   <section class="card" style="margin-top: 20px">
     <h2>Pedidos de {{ clienteSelecionado.nome }}</h2>
     @if (loadingPedidos) {
-      <p class="muted">Carregando pedidos...</p>
+      <p class="muted" role="status">Carregando pedidos...</p>
+    } @else if (errorPedidos) {
+      <p class="error" role="alert">{{ errorPedidos }}</p>
+      <button type="button" class="secondary" (click)="consultarPedidos(clienteSelecionado)">Tentar novamente</button>
     } @else if (pedidosCliente.length) {
       <table>
         <thead>
@@ -86,7 +115,7 @@
         </tbody>
       </table>
     } @else {
-      <p class="muted">Este cliente não possui pedidos.</p>
+      <p class="muted" role="status">Este cliente não possui pedidos.</p>
     }
   </section>
 }

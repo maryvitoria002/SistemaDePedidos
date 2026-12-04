@@ -5,8 +5,11 @@ class ClienteRepository:
     def __init__(self, manager=None):
         self.manager = manager or Cliente.objects
 
-    def listar(self):
-        return self.manager.all()
+    def listar(self, nome=''):
+        clientes = self.manager.all()
+        if nome:
+            clientes = clientes.filter(nome__icontains=nome)
+        return clientes
 
     def buscar(self, cliente_id):
         return self.manager.get(pk=cliente_id)
@@ -25,8 +28,8 @@ class ClienteService:
     def __init__(self, repository=None):
         self.repository = repository or ClienteRepository()
 
-    def listar(self):
-        return self.repository.listar()
+    def listar(self, nome=''):
+        return self.repository.listar(nome)
 
     def buscar(self, cliente_id):
         return self.repository.buscar(cliente_id)

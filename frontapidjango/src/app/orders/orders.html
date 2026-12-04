@@ -11,12 +11,6 @@
 @if (error) { <p class="error">{{ error }}</p> }
 @if (success) { <p class="success">{{ success }}</p> }
 
-@if (loading) {
-  <p class="muted">Carregando pedidos...</p>
-} @else if (error) {
-  <button type="button" class="secondary" (click)="carregar()">Tentar novamente</button>
-}
-
 @if (showForm) {
   <form class="card" (ngSubmit)="criar()">
     <h2>Novo pedido</h2>
@@ -57,35 +51,91 @@
   </form>
 }
 
-<table style="margin-top: 16px">
-  <thead>
-    <tr>
-      <th>ID</th><th>Cliente</th><th>Status</th><th>Valor total</th><th>Valor pago</th><th>Forma de pagamento</th><th>Status do pagamento</th><th></th>
-    </tr>
-  </thead>
-  <tbody>
-    @for (pedido of pedidos; track pedido.id) {
+<form class="search-form" (ngSubmit)="filtrar()">
+  <label for="filtro-cliente">Cliente
+    <select id="filtro-cliente" [(ngModel)]="filtroCliente" name="filtroCliente">
+      <option value="">Todos os clientes</option>
+      @for (cliente of clientes; track cliente.id) {
+        <option [value]="cliente.id">{{ cliente.nome }}</option>
+      }
+    </select>
+  </label>
+  <label for="filtro-status">Status
+    <select id="filtro-status" [(ngModel)]="filtroStatus" name="filtroStatus">
+      <option value="">Todos os status</option>
+      <option value="CRIADO">Criado</option>
+      <option value="PAGO">Pago</option>
+      <option value="CANCELADO">Cancelado</option>
+    </select>
+  </label>
+  <button type="submit">Filtrar</button>
+  @if (filtroCliente || filtroStatus) {
+    <button type="button" class="secondary" (click)="limparFiltros()">Limpar</button>
+  }
+</form>
+
+@if (loading) {
+  <p class="muted" role="status">Carregando pedidos...</p>
+} @else if (loadError) {
+  <p class="muted">Não foi possível carregar os pedidos.</p>
+  <button type="button" class="secondary" (click)="carregar()">Tentar novamente</button>
+} @else if (pedidos.length) {
+  <table style="margin-top: 16px">
+    <thead>
       <tr>
-        <td>{{ pedido.id.slice(0, 8) }}</td>
-        <td>{{ nomeCliente(pedido.cliente) }}</td>
-        <td><span class="badge">{{ pedido.status }}</span></td>
-        <td>R$ {{ pedido.valor_total }}</td>
-        <td>R$ {{ pedido.valor_pago }}</td>
-        <td>{{ pedido.forma_pagamento || '-' }}</td>
-        <td>{{ pedido.status_pagamento }}</td>
-        <td>
-          <div class="actions">
-            <a class="button secondary" [routerLink]="['/pedidos', pedido.id]">Detalhes</a>
-            @if (pedido.status === 'CRIADO') {
-              <a class="button" [routerLink]="['/pedidos', pedido.id, 'pagar']">Pagar</a>
-              <button type="button" class="secondary" (click)="cancelar(pedido)">Cancelar</button>
-              <button type="button" class="danger" (click)="excluir(pedido)">Excluir</button>
-            }
-          </div>
-        </td>
+        <th>ID</th><th>Cliente</th><th>Status</th><th>Valor total</th><th>Valor pago</th><th>Forma de pagamento</th><th>Status do pagamento</th><th></th>
       </tr>
-    } @empty {
-      <tr><td colspan="7" class="muted">Nenhum pedido encontrado.</td></tr>
-    }
-  </tbody>
-</table>
+    </thead>
+    <tbody>
+      @for (pedido of pedidos; track pedido.id) {
+        <tr>
+          <td>{{ pedido.id.slice(0, 8) }}</td>
+          <td>{{ nomeCliente(pedido.cliente) }}</td>
+          <td><span class="badge">{{ pedido.status }}</span></td>
+          <td>R$ {{ pedido.valor_total }}</td>
+          <td>R$ {{ pedido.valor_pago }}</td>
+          <td>{{ pedido.forma_pagamento || '-' }}</td>
+          <td>{{ pedido.status_pagamento }}</td>
+          <td>
+            <div class="actions">
+              <a class="button secondary" [routerLink]="['/pedidos', pedido.id]">Detalhes</a>
+              @if (pedido.status === 'CRIADO') {
+                <a class="button" [routerLink]="['/pedidos', pedido.id, 'pagar']">Pagar</a>
+                <button type="button" class="secondary" (click)="cancelar(pedido)">Cancelar</button>
+                <button type="button" class="danger" (click)="excluir(pedido)">Excluir</button>
+              }
+            </div>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+} @else {
+  <p class="muted" role="status">
+    {{ filtroCliente || filtroStatus ? 'Nenhum pedido encontrado com esses filtros.' : 'Nenhum pedido cadastrado.' }}
+  </p>
+}
+
+@if (!loading && !loadError && pedidos.length) {
+  <nav class="pagination" aria-label="Paginação de pedidos">
+    <button
+      type="button"
+      class="secondary"
+      (click)="irParaPagina(paginaAtual - 1)"
+      [disabled]="!temPaginaAnterior || loading"
+    >
+      Anterior
+    </button>
+    <span class="muted" aria-live="polite">
+      Página {{ paginaAtual }} de {{ totalPaginas }} · {{ totalPedidos }} pedido(s)
+    </span>
+    <button
+      type="button"
+      class="secondary"
+      (click)="irParaPagina(paginaAtual + 1)"
+      [disabled]="!temProximaPagina || loading"
+    >
+      Próxima
+    </button>
+  </nav>
+}

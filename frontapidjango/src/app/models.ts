@@ -30,6 +30,13 @@ export interface Pedido {
   valor_pago: string;
 }
 
+export interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
 export interface PedidoItem {
   produto: string;
   quantidade: number;

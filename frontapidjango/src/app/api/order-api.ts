@@ -1,7 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Pedido } from '../models';
+import { PaginatedResponse, Pedido } from '../models';
 import { HttpApiConfig } from './http-api';
 
 @Injectable({ providedIn: 'root' })
@@ -9,8 +9,14 @@ export class OrderApi {
   private readonly http = inject(HttpClient);
   private readonly config = inject(HttpApiConfig);
 
-  list(): Observable<Pedido[]> {
-    return this.http.get<Pedido[]>(`${this.config.baseUrl}/pedido/`);
+  list(cliente = '', status = '', page = 1): Observable<PaginatedResponse<Pedido>> {
+    let params = new HttpParams().set('page', page);
+    if (cliente) params = params.set('cliente', cliente);
+    if (status) params = params.set('status', status);
+    return this.http.get<PaginatedResponse<Pedido>>(
+      `${this.config.baseUrl}/pedido/`,
+      { params },
+    );
   }
 
   get(id: string): Observable<Pedido> {

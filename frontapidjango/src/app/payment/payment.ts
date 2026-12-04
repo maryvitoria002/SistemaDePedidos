@@ -20,16 +20,34 @@ export class Payment implements OnInit {
   pedido?: Pedido;
   formaPagamento: 'PIX' | 'CARTAO_CREDITO' | 'BOLETO' = 'PIX';
   error = '';
+  loadError = '';
+  loading = false;
 
   ngOnInit(): void {
+    this.carregar();
+  }
+
+  carregar(): void {
     const id = this.route.snapshot.paramMap.get('id');
-    if (!id) return;
+    this.error = '';
+    this.loadError = '';
+    if (!id) {
+      this.loadError = 'Pedido não informado.';
+      return;
+    }
+
+    this.loading = true;
     this.ordersApi.get(id).subscribe({
       next: pedido => {
         this.pedido = pedido;
+        this.loading = false;
         this.cdr.detectChanges();
       },
-      error: error => this.error = this.errors.map(error),
+      error: error => {
+        this.loadError = this.errors.map(error);
+        this.loading = false;
+        this.cdr.detectChanges();
+      },
     });
   }
 

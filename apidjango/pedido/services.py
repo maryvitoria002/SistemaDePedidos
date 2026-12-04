@@ -11,8 +11,15 @@ class PedidoRepository:
         self.pedido_manager = pedido_manager or Pedido.objects
         self.item_manager = item_manager or PedidoProduto.objects
 
-    def listar(self):
-        return self.pedido_manager.prefetch_related('itens__produto').all()
+    def listar(self, cliente_id=None, status=None):
+        pedidos = self.pedido_manager.prefetch_related(
+            'itens__produto',
+        ).all().order_by('id') # ordenar por id para manter a consistência da paginação
+        if cliente_id:
+            pedidos = pedidos.filter(cliente_id=cliente_id)
+        if status:
+            pedidos = pedidos.filter(status=status)
+        return pedidos
 
     def buscar(self, pedido_id):
         return self.pedido_manager.prefetch_related('itens__produto').get(pk=pedido_id)
@@ -31,8 +38,8 @@ class PedidoService:
     def __init__(self, repository=None):
         self.repository = repository or PedidoRepository()
 
-    def listar(self):
-        return self.repository.listar()
+    def listar(self, cliente_id=None, status=None):
+        return self.repository.listar(cliente_id, status)
 
     def buscar(self, pedido_id):
         return self.repository.buscar(pedido_id)

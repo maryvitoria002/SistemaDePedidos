@@ -1,9 +1,18 @@
 <a class="button secondary" routerLink="/">Voltar</a>
 
-@if (error) { <p class="error">{{ error }}</p> }
+@if (error) { <p class="error" role="alert">{{ error }}</p> }
 @if (success) { <p class="success">{{ success }}</p> }
 
-@if (produto) {
+@if (loading) {
+  <p class="muted" role="status">Carregando produto...</p>
+} @else if (loadError && !produto) {
+  <p class="error" role="alert">{{ loadError }}</p>
+  <button type="button" class="secondary" (click)="carregar()">Tentar novamente</button>
+} @else if (produto) {
+  @if (loadError) {
+    <p class="error" role="alert">{{ loadError }}</p>
+    <button type="button" class="secondary" (click)="carregar()">Tentar novamente</button>
+  }
   <div class="grid" style="margin-top: 16px">
     <article class="card panel">
       <span class="badge">{{ produto.tipo }}</span>
@@ -25,6 +34,9 @@
             }
           </select>
         </label>
+        @if (!clientes.length) {
+          <p class="muted" role="status">Nenhum cliente disponível para criar um pedido.</p>
+        }
         <label>Quantidade
           <input type="number" min="1"
             [max]="produto.tipo === 'FISICO' ? (produto.estoque ?? 0) : null"
@@ -51,4 +63,6 @@
       </div>
     </article>
   </div>
+} @else {
+  <p class="muted" role="status">Produto não encontrado.</p>
 }

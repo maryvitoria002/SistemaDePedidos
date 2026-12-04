@@ -12,15 +12,21 @@ Todos os recursos são identificados por UUID. O corpo das requisições deve se
 Content-Type: application/json
 ```
 
+## Validação
+
+A interface Angular valida os campos antes do envio para dar retorno imediato e evitar requisições inválidas. Essa validação melhora a experiência, mas pode ser contornada ao chamar a API diretamente. Por isso, o Django REST Framework valida novamente os dados no servidor e é a fonte de verdade; requisições inválidas recebem `400 Bad Request` com mensagens por campo.
+
 ## Produtos
 
 Prefixo: `/produto/`
 
 ### `GET /produto/`
 
-Lista todos os produtos.
+Lista todos os produtos. Opcionalmente, filtra pelo nome (busca parcial, sem diferenciar maiúsculas de minúsculas).
 
-**Entrada:** nenhuma.
+**Entrada:** parâmetro de consulta opcional `nome`.
+
+Exemplo: `GET /produto/?nome=livro`
 
 **Saída:** `200 OK`
 
@@ -143,9 +149,11 @@ Prefixo: `/cliente/`
 
 ### `GET /cliente/`
 
-Lista todos os clientes.
+Lista todos os clientes. Opcionalmente, filtra pelo nome (busca parcial, sem diferenciar maiúsculas de minúsculas).
 
-**Entrada:** nenhuma.
+**Entrada:** parâmetro de consulta opcional `nome`.
+
+Exemplo: `GET /cliente/?nome=maria`
 
 **Saída:** `200 OK`
 
@@ -253,27 +261,36 @@ Prefixo: `/pedido/`
 
 ### `GET /pedido/`
 
-Lista todos os pedidos.
+Lista os pedidos em páginas de até 10 resultados. Opcionalmente, filtra pelo UUID do cliente, pelo status ou pelos dois campos antes de paginar. A ordenação é estável por ID do pedido.
 
-**Entrada:** nenhuma.
+**Entrada:** parâmetros de consulta opcionais `cliente`, `status` e `page` (número da página, começando em 1). Os status aceitos são `CRIADO`, `PAGO` e `CANCELADO`.
+
+Exemplo: `GET /pedido/?cliente=<uuid>&status=CRIADO&page=2`
 
 **Saída:** `200 OK`
 
 ```json
-[
-  {
-    "id": "uuid",
-    "cliente": "uuid",
-    "status": "CRIADO",
-    "produtos": ["uuid"],
-    "valor_total": "179.80",
-    "valor_com_desconto": "179.80",
-    "status_pagamento": "PENDENTE",
-    "forma_pagamento": null,
-    "valor_pago": "0.00"
-  }
-]
+{
+  "count": 11,
+  "next": "http://127.0.0.1:8000/pedido/?cliente=<uuid>&status=CRIADO&page=2",
+  "previous": null,
+  "results": [
+    {
+      "id": "uuid",
+      "cliente": "uuid",
+      "status": "CRIADO",
+      "produtos": ["uuid"],
+      "valor_total": "179.80",
+      "valor_com_desconto": "179.80",
+      "status_pagamento": "PENDENTE",
+      "forma_pagamento": null,
+      "valor_pago": "0.00"
+    }
+  ]
+}
 ```
+
+`count` informa quantos pedidos correspondem aos filtros; `next` e `previous` são URLs das páginas adjacentes (ou `null`); `results` contém os pedidos da página atual.
 
 ### `GET /pedido/<uuid:id>/`
 

@@ -11,49 +11,78 @@
 @if (error) { <p class="error">{{ error }}</p> }
 @if (success) { <p class="success">{{ success }}</p> }
 
-@if (loading) {
-  <p class="muted">Carregando produtos...</p>
-} @else if (error) {
-  <button type="button" class="secondary" (click)="carregar()">Tentar novamente</button>
-}
-
 @if (showForm) {
-  <form class="card" (ngSubmit)="criar()">
+  <form class="card" [formGroup]="form" (ngSubmit)="criar()" (input)="limparErroServidor()">
     <h2>Novo produto</h2>
     <div class="form-grid">
-      <label>Nome<input [(ngModel)]="nome" name="nome" required /></label>
-      <label>Preço<input [(ngModel)]="preco" name="preco" required /></label>
-      <label>Tipo
-        <select [(ngModel)]="tipo" name="tipo">
+      <label for="produto-nome">Nome
+        <input id="produto-nome" formControlName="nome" aria-describedby="produto-nome-erro" />
+        @if (erroCampo('nome')) { <small id="produto-nome-erro" class="field-error" role="alert">{{ erroCampo('nome') }}</small> }
+      </label>
+      <label for="produto-preco">Preço
+        <input id="produto-preco" type="text" inputmode="decimal" formControlName="preco" aria-describedby="produto-preco-erro" />
+        @if (erroCampo('preco')) { <small id="produto-preco-erro" class="field-error" role="alert">{{ erroCampo('preco') }}</small> }
+      </label>
+      <label for="produto-tipo">Tipo
+        <select id="produto-tipo" formControlName="tipo" (change)="tipoAlterado()">
           <option value="FISICO">Físico</option>
           <option value="DIGITAL">Digital</option>
         </select>
       </label>
-      @if (tipo === 'FISICO') {
-        <label>Peso (kg)<input [(ngModel)]="peso" name="peso" /></label>
-        <label>Estoque<input type="number" [(ngModel)]="estoque" name="estoque" /></label>
+      @if (form.controls.tipo.value === 'FISICO') {
+        <label for="produto-peso">Peso (kg)
+          <input id="produto-peso" type="text" inputmode="decimal" formControlName="peso" aria-describedby="produto-peso-erro" />
+          @if (erroCampo('peso')) { <small id="produto-peso-erro" class="field-error" role="alert">{{ erroCampo('peso') }}</small> }
+        </label>
+        <label for="produto-estoque">Estoque
+          <input id="produto-estoque" type="number" step="1" min="0" formControlName="estoque" aria-describedby="produto-estoque-erro" />
+          @if (erroCampo('estoque')) { <small id="produto-estoque-erro" class="field-error" role="alert">{{ erroCampo('estoque') }}</small> }
+        </label>
       } @else {
-        <label>Tamanho do arquivo (MB)<input type="number" [(ngModel)]="tamanhoArquivo" name="tamanhoArquivo" /></label>
+        <label for="produto-tamanho-arquivo">Tamanho do arquivo (MB)
+          <input id="produto-tamanho-arquivo" type="number" step="1" min="1" formControlName="tamanho_arquivo" aria-describedby="produto-tamanho-arquivo-erro" />
+          @if (erroCampo('tamanho_arquivo')) { <small id="produto-tamanho-arquivo-erro" class="field-error" role="alert">{{ erroCampo('tamanho_arquivo') }}</small> }
+        </label>
       }
     </div>
-    <button type="submit">Criar produto</button>
+    <button type="submit" [disabled]="form.invalid || saving">
+      {{ saving ? 'Salvando...' : 'Criar produto' }}
+    </button>
   </form>
 }
 
-<div class="grid">
-  @for (produto of produtos; track produto.id) {
-    <article class="card product-card">
-      <span class="badge">{{ produto.tipo }}</span>
-      <h2>{{ produto.nome }}</h2>
-      <p class="price">R$ {{ produto.preco }}</p>
-      @if (produto.tipo === 'FISICO') {
-        <p class="muted">Estoque: {{ produto.estoque }} · Peso: {{ produto.peso }} kg</p>
-      } @else {
-        <p class="muted">Arquivo: {{ produto.tamanho_arquivo }} MB</p>
-      }
-      <a class="button" [routerLink]="['/produto', produto.id]">Ver produto</a>
-    </article>
-  } @empty {
-    <p class="muted">Nenhum produto encontrado.</p>
+<form class="search-form" (ngSubmit)="pesquisar()">
+  <label for="busca-produto">Pesquisar por nome</label>
+  <input id="busca-produto" [(ngModel)]="buscaNome" name="buscaNome" />
+  <button type="submit">Pesquisar</button>
+  @if (buscaNome) {
+    <button type="button" class="secondary" (click)="limparPesquisa()">Limpar</button>
   }
-</div>
+</form>
+
+@if (loading) {
+  <p class="muted" role="status">Carregando produtos...</p>
+} @else if (loadError) {
+  <p class="muted">Não foi possível carregar os produtos.</p>
+  <button type="button" class="secondary" (click)="carregar()">Tentar novamente</button>
+} @else if (produtos.length) {
+  <div class="grid">
+    @for (produto of produtos; track produto.id) {
+      <article class="card product-card">
+        <span class="badge">{{ produto.tipo }}</span>
+        <h2>{{ produto.nome }}</h2>
+        <p class="price">R$ {{ produto.preco }}</p>
+        @if (produto.tipo === 'FISICO') {
+          <p class="muted">Estoque: {{ produto.estoque }} · Peso: {{ produto.peso }} kg</p>
+        } @else {
+          <p class="muted">Arquivo: {{ produto.tamanho_arquivo }} MB</p>
+        }
+        <a class="button" [routerLink]="['/produto', produto.id]">Ver produto</a>
+      </article>
+    }
+  </div>
+} @else {
+  <p class="muted" role="status">
+    {{ buscaNome ? 'Nenhum produto encontrado para essa pesquisa.' : 'Nenhum produto cadastrado.' }}
+  </p>
+}

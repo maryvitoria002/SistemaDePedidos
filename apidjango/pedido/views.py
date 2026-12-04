@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from .models import Pedido
+from .pagination import PedidoPagination
 from .serializers import PedidoSerializer
 from .services import PedidoService
 
@@ -11,8 +12,16 @@ service = PedidoService()
 # listar pedidos
 @api_view(['GET'])
 def pedido_list(request):
-    serializer = PedidoSerializer(service.listar(), many=True)
-    return Response(serializer.data, status=status.HTTP_200_OK)
+    cliente_id = request.query_params.get('cliente', '').strip() or None
+    status_pedido = request.query_params.get('status', '').strip() or None
+    pedidos = service.listar(cliente_id=cliente_id, status=status_pedido)
+    paginator = PedidoPagination()
+    pagina = paginator.paginate_queryset(pedidos, request)
+    serializer = PedidoSerializer(
+        pagina,
+        many=True,
+    )
+    return paginator.get_paginated_response(serializer.data)
 
 # obter pedido por ID
 @api_view(['GET'])

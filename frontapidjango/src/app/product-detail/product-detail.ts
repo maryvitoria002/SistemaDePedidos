@@ -30,11 +30,24 @@ export class ProductDetail implements OnInit {
   peso = '';
   tamanhoArquivo: number | null = null;
   error = '';
+  loadError = '';
   success = '';
+  loading = false;
 
   ngOnInit(): void {
+    this.carregar();
+  }
+
+  carregar(): void {
     const id = this.route.snapshot.paramMap.get('id');
-    if (!id) return;
+    this.error = '';
+    this.loadError = '';
+    if (!id) {
+      this.loadError = 'Produto não informado.';
+      return;
+    }
+
+    this.loading = true;
     this.productsApi.get(id).subscribe({
       next: produto => {
         this.produto = produto;
@@ -42,9 +55,14 @@ export class ProductDetail implements OnInit {
         this.estoque = produto.estoque;
         this.peso = produto.peso ?? '';
         this.tamanhoArquivo = produto.tamanho_arquivo;
+        this.loading = false;
         this.cdr.detectChanges();
       },
-      error: error => this.error = this.errors.map(error),
+      error: error => {
+        this.loadError = this.errors.map(error);
+        this.loading = false;
+        this.cdr.detectChanges();
+      },
     });
     this.clientsApi.list().subscribe({
       next: clientes => {

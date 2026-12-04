@@ -23,6 +23,7 @@ class ProdutoSerializer(serializers.ModelSerializer):
         return value
 
     def validate_nome(self, value):
+        value = value.strip()
         if not value:
             raise serializers.ValidationError("O nome do produto não pode ser vazio.")
         return value

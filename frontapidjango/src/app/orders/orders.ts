@@ -30,22 +30,44 @@ export class Orders implements OnInit {
   quantidade = 1;
   itens: PedidoItem[] = [{ produto: '', quantidade: 1 }];
   loading = false;
+  loadError = false;
+  filtroCliente = '';
+  filtroStatus: '' | Pedido['status'] = '';
+  paginaAtual = 1;
+  totalPedidos = 0;
+  readonly tamanhoPagina = 10;
+  temPaginaAnterior = false;
+  temProximaPagina = false;
+
+  get totalPaginas(): number {
+    return Math.max(1, Math.ceil(this.totalPedidos / this.tamanhoPagina));
+  }
 
   ngOnInit(): void {
     this.carregar();
   }
 
-  carregar(): void {
+  carregar(
+    cliente = this.filtroCliente,
+    status = this.filtroStatus,
+    pagina = this.paginaAtual,
+  ): void {
     this.error = '';
+    this.loadError = false;
     this.loading = true;
-    this.ordersApi.list().subscribe({
-      next: pedidos => {
-        this.pedidos = pedidos;
+    this.ordersApi.list(cliente, status, pagina).subscribe({
+      next: resposta => {
+        this.pedidos = resposta.results;
+        this.paginaAtual = pagina;
+        this.totalPedidos = resposta.count;
+        this.temPaginaAnterior = resposta.previous !== null;
+        this.temProximaPagina = resposta.next !== null;
         this.loading = false;
         this.cdr.detectChanges();
       },
       error: error => {
         this.error = this.errors.map(error);
+        this.loadError = true;
         this.loading = false;
         this.cdr.detectChanges();
       },
@@ -58,6 +80,21 @@ export class Orders implements OnInit {
       next: produtos => this.produtos = produtos,
       error: error => this.error = this.errors.map(error),
     });
+  }
+
+  filtrar(): void {
+    this.carregar(this.filtroCliente, this.filtroStatus, 1);
+  }
+
+  limparFiltros(): void {
+    this.filtroCliente = '';
+    this.filtroStatus = '';
+    this.carregar('', '', 1);
+  }
+
+  irParaPagina(pagina: number): void {
+    if (pagina < 1 || pagina > this.totalPaginas) return;
+    this.carregar(this.filtroCliente, this.filtroStatus, pagina);
   }
 
   criar(): void {
@@ -88,7 +125,7 @@ export class Orders implements OnInit {
         this.success = 'Pedido criado.';
         this.showForm = false;
         this.itens = [{ produto: '', quantidade: 1 }];
-        this.carregar();
+        this.carregar(this.filtroCliente, this.filtroStatus, 1);
       },
       error: error => this.error = this.errors.map(error),
     });
@@ -96,7 +133,7 @@ export class Orders implements OnInit {
 
   cancelar(pedido: Pedido): void {
     this.ordersApi.cancel(pedido.id).subscribe({
-      next: () => this.carregar(),
+      next: () => this.carregar(this.filtroCliente, this.filtroStatus, 1),
       error: error => this.error = this.errors.map(error),
     });
   }
@@ -104,7 +141,7 @@ export class Orders implements OnInit {
   excluir(pedido: Pedido): void {
     if (!confirm('Excluir este pedido?')) return;
     this.ordersApi.delete(pedido.id).subscribe({
-      next: () => this.carregar(),
+      next: () => this.carregar(this.filtroCliente, this.filtroStatus, 1),
       error: error => this.error = this.errors.map(error),
     });
   }

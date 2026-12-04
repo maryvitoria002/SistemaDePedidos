@@ -12,7 +12,8 @@ service = ClienteService()
 # listar clientes
 @api_view(['GET'])
 def cliente_list(request):
-    clientes = service.listar()
+    nome = request.query_params.get('nome', '').strip()
+    clientes = service.listar(nome)
     serializer = ClienteSerializer(clientes, many=True)
     return Response(serializer.data, status=status.HTTP_200_OK)
 
