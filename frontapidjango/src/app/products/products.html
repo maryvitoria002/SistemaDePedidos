@@ -12,25 +12,42 @@
 @if (success) { <p class="success">{{ success }}</p> }
 
 @if (showForm) {
-  <form class="card" (ngSubmit)="criar()">
+  <form class="card" [formGroup]="form" (ngSubmit)="criar()" (input)="limparErroServidor()">
     <h2>Novo produto</h2>
     <div class="form-grid">
-      <label>Nome<input [(ngModel)]="nome" name="nome" required /></label>
-      <label>Preço<input [(ngModel)]="preco" name="preco" required /></label>
-      <label>Tipo
-        <select [(ngModel)]="tipo" name="tipo">
+      <label for="produto-nome">Nome
+        <input id="produto-nome" formControlName="nome" aria-describedby="produto-nome-erro" />
+        @if (erroCampo('nome')) { <small id="produto-nome-erro" class="field-error" role="alert">{{ erroCampo('nome') }}</small> }
+      </label>
+      <label for="produto-preco">Preço
+        <input id="produto-preco" type="text" inputmode="decimal" formControlName="preco" aria-describedby="produto-preco-erro" />
+        @if (erroCampo('preco')) { <small id="produto-preco-erro" class="field-error" role="alert">{{ erroCampo('preco') }}</small> }
+      </label>
+      <label for="produto-tipo">Tipo
+        <select id="produto-tipo" formControlName="tipo" (change)="tipoAlterado()">
           <option value="FISICO">Físico</option>
           <option value="DIGITAL">Digital</option>
         </select>
       </label>
-      @if (tipo === 'FISICO') {
-        <label>Peso (kg)<input [(ngModel)]="peso" name="peso" /></label>
-        <label>Estoque<input type="number" [(ngModel)]="estoque" name="estoque" /></label>
+      @if (form.controls.tipo.value === 'FISICO') {
+        <label for="produto-peso">Peso (kg)
+          <input id="produto-peso" type="text" inputmode="decimal" formControlName="peso" aria-describedby="produto-peso-erro" />
+          @if (erroCampo('peso')) { <small id="produto-peso-erro" class="field-error" role="alert">{{ erroCampo('peso') }}</small> }
+        </label>
+        <label for="produto-estoque">Estoque
+          <input id="produto-estoque" type="number" step="1" min="0" formControlName="estoque" aria-describedby="produto-estoque-erro" />
+          @if (erroCampo('estoque')) { <small id="produto-estoque-erro" class="field-error" role="alert">{{ erroCampo('estoque') }}</small> }
+        </label>
       } @else {
-        <label>Tamanho do arquivo (MB)<input type="number" [(ngModel)]="tamanhoArquivo" name="tamanhoArquivo" /></label>
+        <label for="produto-tamanho-arquivo">Tamanho do arquivo (MB)
+          <input id="produto-tamanho-arquivo" type="number" step="1" min="1" formControlName="tamanho_arquivo" aria-describedby="produto-tamanho-arquivo-erro" />
+          @if (erroCampo('tamanho_arquivo')) { <small id="produto-tamanho-arquivo-erro" class="field-error" role="alert">{{ erroCampo('tamanho_arquivo') }}</small> }
+        </label>
       }
     </div>
-    <button type="submit">Criar produto</button>
+    <button type="submit" [disabled]="form.invalid || saving">
+      {{ saving ? 'Salvando...' : 'Criar produto' }}
+    </button>
   </form>
 }
 

@@ -15,6 +15,24 @@ class ClienteSearchTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual([cliente['nome'] for cliente in response.data], ['Maria Silva'])
 
+    def test_api_rejeita_nome_em_branco(self):
+        response = self.client.post('/cliente/create/', {
+            'nome': ' ',
+            'email': 'maria@example.com',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('nome', response.data)
+
+    def test_api_rejeita_email_invalido(self):
+        response = self.client.post('/cliente/create/', {
+            'nome': 'Maria Silva',
+            'email': 'email-invalido',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('email', response.data)
+
 
 class ClienteSerializerTests(TestCase):
     def test_rejeita_nome_em_branco(self):

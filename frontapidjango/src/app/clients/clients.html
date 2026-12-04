@@ -12,21 +12,35 @@
 @if (success) { <p class="success">{{ success }}</p> }
 
 @if (showForm) {
-  <form class="card" (ngSubmit)="criar()">
+  <form class="card" [formGroup]="form" (ngSubmit)="criar()" (input)="limparErroServidor()">
     <h2>Novo cliente</h2>
     <div class="form-grid">
-      <label>Nome<input [(ngModel)]="nome" name="nome" required /></label>
-      <label>CPF<input [(ngModel)]="cpf" name="cpf" maxlength="11" /></label>
-      <label>Email<input type="email" [(ngModel)]="email" name="email" required /></label>
-      <label>Telefone<input [(ngModel)]="telefone" name="telefone" maxlength="20" /></label>
-      <label>Tipo
-        <select [(ngModel)]="tipo" name="tipo">
+      <label for="cliente-nome">Nome
+        <input id="cliente-nome" formControlName="nome" aria-describedby="cliente-nome-erro" />
+        @if (erroCampo('nome')) { <small id="cliente-nome-erro" class="field-error" role="alert">{{ erroCampo('nome') }}</small> }
+      </label>
+      <label for="cliente-cpf">CPF
+        <input id="cliente-cpf" formControlName="cpf" maxlength="11" aria-describedby="cliente-cpf-erro" />
+        @if (erroCampo('cpf')) { <small id="cliente-cpf-erro" class="field-error" role="alert">{{ erroCampo('cpf') }}</small> }
+      </label>
+      <label for="cliente-email">Email
+        <input id="cliente-email" type="email" formControlName="email" aria-describedby="cliente-email-erro" />
+        @if (erroCampo('email')) { <small id="cliente-email-erro" class="field-error" role="alert">{{ erroCampo('email') }}</small> }
+      </label>
+      <label for="cliente-telefone">Telefone
+        <input id="cliente-telefone" formControlName="telefone" maxlength="20" aria-describedby="cliente-telefone-erro" />
+        @if (erroCampo('telefone')) { <small id="cliente-telefone-erro" class="field-error" role="alert">{{ erroCampo('telefone') }}</small> }
+      </label>
+      <label for="cliente-tipo">Tipo
+        <select id="cliente-tipo" formControlName="tipo">
           <option value="COMUM">Comum</option>
           <option value="VIP">VIP</option>
         </select>
       </label>
     </div>
-    <button type="submit">Criar cliente</button>
+    <button type="submit" [disabled]="form.invalid || saving">
+      {{ saving ? 'Salvando...' : 'Criar cliente' }}
+    </button>
   </form>
 }
 

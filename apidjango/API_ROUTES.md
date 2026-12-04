@@ -12,6 +12,10 @@ Todos os recursos são identificados por UUID. O corpo das requisições deve se
 Content-Type: application/json
 ```
 
+## Validação
+
+A interface Angular valida os campos antes do envio para dar retorno imediato e evitar requisições inválidas. Essa validação melhora a experiência, mas pode ser contornada ao chamar a API diretamente. Por isso, o Django REST Framework valida novamente os dados no servidor e é a fonte de verdade; requisições inválidas recebem `400 Bad Request` com mensagens por campo.
+
 ## Produtos
 
 Prefixo: `/produto/`

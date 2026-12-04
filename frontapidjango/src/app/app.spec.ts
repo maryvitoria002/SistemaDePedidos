@@ -36,4 +36,20 @@ describe('App', () => {
 
     expect(mapper.map(error)).toBe('Estoque insuficiente para este produto.');
   });
+
+  it('should expose backend validation messages by field', () => {
+    const mapper = new ApiErrorMapper();
+    const error = new HttpErrorResponse({
+      status: 400,
+      error: {
+        peso: ['O peso do produto físico deve ser maior que zero.'],
+        estoque: ['Este campo é obrigatório.'],
+      },
+    });
+
+    expect(mapper.fieldErrors(error)).toEqual({
+      peso: 'O peso do produto físico deve ser maior que zero.',
+      estoque: 'Este campo é obrigatório.',
+    });
+  });
 });
