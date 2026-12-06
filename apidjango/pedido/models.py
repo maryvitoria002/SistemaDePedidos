@@ -1,7 +1,6 @@
 from django.db import models
 import uuid
 from decimal import Decimal
-from django.db.models import Sum, F
 
 # Create your models here.
 
@@ -44,23 +43,45 @@ class Pedido(models.Model):
         decimal_places=2,
         default=0,
     )
+    percentual_desconto_comercial = models.DecimalField(
+        max_digits=5,
+        decimal_places=4,
+        default=0,
+    )
+    valor_desconto_comercial = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=0,
+    )
+    valor_com_desconto = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=0,
+    )
+    ajuste_pagamento = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=0,
+    )
+    valor_final = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=0,
+    )
     produtos = models.ManyToManyField('produto.Produto', through='PedidoProduto', related_name='pedidos')
     @property
     def valor_total(self):
-        return self.itens.aggregate(
-            total=Sum(F('quantidade') * F('produto__preco'))
-        )['total'] or 0
-
-    @property
-    def valor_com_desconto(self):
-        from .discounts import DescontoComercial
-
-        total = self.valor_total
-        desconto = DescontoComercial.maior_desconto(self)
-        return total * (Decimal('1') - desconto)
+        return sum(
+            (
+                item.preco_unitario * item.quantidade
+                for item in self.itens.all()
+            ),
+            Decimal('0.00'),
+        )
 
 class PedidoProduto(models.Model):
     pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name='itens')
     produto = models.ForeignKey('produto.Produto', on_delete=models.CASCADE)
     quantidade = models.PositiveIntegerField(default=1)
+    preco_unitario = models.DecimalField(max_digits=10, decimal_places=2)
 

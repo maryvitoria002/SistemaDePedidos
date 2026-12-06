@@ -24,10 +24,25 @@ export interface Pedido {
   produtos: string[];
   itens?: PedidoItem[];
   valor_total: string;
-  valor_com_desconto?: string;
+  percentual_desconto_comercial: string;
+  valor_desconto_comercial: string;
+  valor_com_desconto: string;
+  ajuste_pagamento: string;
+  valor_final: string;
   status_pagamento: 'PENDENTE' | 'PAGO' | 'CANCELADO';
   forma_pagamento: 'PIX' | 'CARTAO_CREDITO' | 'BOLETO' | null;
   valor_pago: string;
+}
+
+export interface PedidoOrcamento {
+  valor_total: string;
+  percentual_desconto_comercial: string;
+  valor_desconto_comercial: string;
+  valor_com_desconto: string;
+  forma_pagamento: 'PIX' | 'CARTAO_CREDITO' | 'BOLETO';
+  ajuste_pagamento: string;
+  valor_final: string;
+  itens: PedidoItem[];
 }
 
 export interface PaginatedResponse<T> {
@@ -39,5 +54,8 @@ export interface PaginatedResponse<T> {
 
 export interface PedidoItem {
   produto: string;
+  nome_produto?: string;
   quantidade: number;
+  preco_unitario?: string;
+  valor_total?: string;
 }

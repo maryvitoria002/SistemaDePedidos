@@ -1,9 +1,12 @@
 from django.db import transaction
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from .models import Pedido, PedidoProduto
+from .discounts import DescontoComercial
 from .payments import PaymentFactory
 from produto.models import Produto, TipoProduto
+
+CENTAVO = Decimal('0.01')
 
 
 class PedidoRepository:
@@ -45,7 +48,64 @@ class PedidoService:
         return self.repository.buscar(pedido_id)
 
     @transaction.atomic
-    def criar(self, *, cliente, produto=None, quantidade=None, itens=None, status=None):
+    def calcular_orcamento(self, *, cliente, itens, forma_pagamento):
+        linhas = []
+        subtotal = Decimal('0')
+        for item in itens:
+            produto = item['produto']
+            quantidade = item['quantidade']
+            preco_unitario = item.get(
+                'preco_unitario',
+                produto.preco,
+            ).quantize(CENTAVO)
+            valor_item = (preco_unitario * quantidade).quantize(CENTAVO)
+            subtotal += valor_item
+            linhas.append({
+                'produto': produto.pk,
+                'nome_produto': produto.nome,
+                'quantidade': quantidade,
+                'preco_unitario': preco_unitario,
+                'valor_total': valor_item,
+            })
+
+        subtotal = subtotal.quantize(CENTAVO)
+        percentual = DescontoComercial.calcular(cliente, subtotal)
+        valor_desconto = (subtotal * percentual).quantize(
+            CENTAVO,
+            rounding=ROUND_HALF_UP,
+        )
+        valor_com_desconto = (subtotal - valor_desconto).quantize(CENTAVO)
+        valor_final = (
+            PaymentFactory.calcular(
+                forma_pagamento,
+                valor_com_desconto,
+            ).quantize(CENTAVO, rounding=ROUND_HALF_UP)
+            if forma_pagamento
+            else valor_com_desconto
+        )
+
+        return {
+            'valor_total': subtotal,
+            'percentual_desconto_comercial': percentual,
+            'valor_desconto_comercial': valor_desconto,
+            'valor_com_desconto': valor_com_desconto,
+            'forma_pagamento': forma_pagamento,
+            'ajuste_pagamento': (valor_final - valor_com_desconto).quantize(CENTAVO),
+            'valor_final': valor_final,
+            'itens': linhas,
+        }
+
+    @transaction.atomic
+    def criar(
+        self,
+        *,
+        cliente,
+        produto=None,
+        quantidade=None,
+        itens=None,
+        status=None,
+        forma_pagamento=None,
+    ):
         itens_normalizados = []
 
         if itens:
@@ -81,6 +141,8 @@ class PedidoService:
         dados = {'cliente': cliente}
         if status is not None:
             dados['status'] = status
+        if forma_pagamento is not None:
+            dados['forma_pagamento'] = forma_pagamento
         pedido = self.repository.criar(**dados)
 
         for produto_item, quantidade_item in itens_normalizados:
@@ -93,7 +155,32 @@ class PedidoService:
                 pedido=pedido,
                 produto=produto_atualizado,
                 quantidade=quantidade_item,
+                preco_unitario=produto_atualizado.preco,
             )
+        orcamento = self.calcular_orcamento(
+            cliente=cliente,
+            itens=[
+                {
+                    'produto': item.produto,
+                    'quantidade': item.quantidade,
+                    'preco_unitario': item.preco_unitario,
+                }
+                for item in pedido.itens.select_related('produto')
+            ],
+            forma_pagamento=forma_pagamento,
+        )
+        pedido.percentual_desconto_comercial = orcamento['percentual_desconto_comercial']
+        pedido.valor_desconto_comercial = orcamento['valor_desconto_comercial']
+        pedido.valor_com_desconto = orcamento['valor_com_desconto']
+        pedido.ajuste_pagamento = orcamento['ajuste_pagamento']
+        pedido.valor_final = orcamento['valor_final']
+        pedido.save(update_fields=[
+            'percentual_desconto_comercial',
+            'valor_desconto_comercial',
+            'valor_com_desconto',
+            'ajuste_pagamento',
+            'valor_final',
+        ])
         return pedido
 
     def atualizar(self, pedido, **dados):
@@ -115,12 +202,34 @@ class PedidoService:
         if pedido.status == 'PAGO':
             raise ValueError('O pedido já está pago.')
 
-        valor = PaymentFactory.calcular(forma_pagamento, pedido.valor_com_desconto)
+        if pedido.forma_pagamento and pedido.forma_pagamento != forma_pagamento:
+            raise ValueError(
+                'A forma de pagamento escolhida na confirmação do pedido não pode ser alterada.'
+            )
+        if pedido.forma_pagamento:
+            valor = pedido.valor_final
+        else:
+            valor = PaymentFactory.calcular(
+                forma_pagamento,
+                pedido.valor_com_desconto,
+            ).quantize(CENTAVO, rounding=ROUND_HALF_UP)
+            pedido.forma_pagamento = forma_pagamento
+            pedido.ajuste_pagamento = (
+                valor - pedido.valor_com_desconto
+            ).quantize(CENTAVO)
+            pedido.valor_final = valor
         pedido.forma_pagamento = forma_pagamento
-        pedido.valor_pago = valor.quantize(Decimal('0.01'))
+        pedido.valor_pago = valor
         pedido.status_pagamento = 'PAGO'
         pedido.status = 'PAGO'
-        pedido.save()
+        pedido.save(update_fields=[
+            'forma_pagamento',
+            'valor_pago',
+            'ajuste_pagamento',
+            'valor_final',
+            'status_pagamento',
+            'status',
+        ])
         return pedido
 
     @transaction.atomic

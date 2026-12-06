@@ -1,16 +1,28 @@
 from rest_framework import serializers
+from cliente.models import Cliente
 from produto.models import Produto
-from .models import Pedido, StatusPedido, StatusPagamento, FormaPagamento
+from .models import Pedido, StatusPedido, FormaPagamento
 
 
 class PedidoItemSerializer(serializers.Serializer):
     produto = serializers.PrimaryKeyRelatedField(queryset=Produto.objects.all())
     quantidade = serializers.IntegerField(min_value=1)
+    nome_produto = serializers.CharField(source='produto.nome', read_only=True)
+    preco_unitario = serializers.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        read_only=True,
+    )
+    valor_total = serializers.SerializerMethodField()
+
+    def get_valor_total(self, item):
+        return item.preco_unitario * item.quantidade
 
 
-class PedidoItemOutputSerializer(serializers.Serializer):
-    produto = serializers.PrimaryKeyRelatedField(read_only=True)
-    quantidade = serializers.IntegerField(read_only=True)
+class PedidoReviewInputSerializer(serializers.Serializer):
+    cliente = serializers.PrimaryKeyRelatedField(queryset=Cliente.objects.all())
+    itens = PedidoItemSerializer(many=True, allow_empty=False)
+    forma_pagamento = serializers.ChoiceField(choices=FormaPagamento.choices)
 
 
 class PedidoSerializer(serializers.ModelSerializer):
@@ -20,19 +32,53 @@ class PedidoSerializer(serializers.ModelSerializer):
         required=False,
     )
     quantidade = serializers.IntegerField(write_only=True, required=False, min_value=1)
-    itens = PedidoItemSerializer(many=True, required=False)
+    itens = PedidoItemSerializer(many=True, required=False, allow_empty=False)
     valor_total = serializers.DecimalField(
-        max_digits=10,
+        max_digits=12,
         decimal_places=2,
         read_only=True,
     )
+    forma_pagamento = serializers.ChoiceField(
+        choices=FormaPagamento.choices,
+        required=False,
+        allow_null=True,
+    )
+    percentual_desconto_comercial = serializers.DecimalField(
+        max_digits=5,
+        decimal_places=4,
+        read_only=True,
+    )
+    valor_desconto_comercial = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True,
+    )
+    valor_com_desconto = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True,
+    )
+    ajuste_pagamento = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True,
+    )
+    valor_final = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True,
+    )
+
     class Meta:
         model = Pedido
         fields = (
             'id', 'cliente', 'status', 'produtos', 'produto',
             'quantidade', 'itens', 'valor_total',
-            'status_pagamento', 'forma_pagamento', 'valor_pago',
+            'percentual_desconto_comercial', 'valor_desconto_comercial',
+            'valor_com_desconto', 'forma_pagamento', 'ajuste_pagamento',
+            'valor_final', 'status_pagamento', 'valor_pago',
         )
+        read_only_fields = ('status_pagamento', 'valor_pago')
 
     def validate_status(self, value):
         if value not in StatusPedido.values:
@@ -81,6 +127,10 @@ class PedidoSerializer(serializers.ModelSerializer):
                 {'cliente': 'O cliente do pedido não pode ser alterado.'} 
             )
 
+        if not is_create and attrs.get('forma_pagamento') is not None:
+            raise serializers.ValidationError(
+                {'forma_pagamento': 'A forma de pagamento não pode ser alterada após a confirmação.'}
+            )
         
         if not is_create and attrs.get('quantidade') is not None:
             raise serializers.ValidationError(

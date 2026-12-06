@@ -89,6 +89,85 @@ class PedidoSearchTests(APITestCase):
         self.assertEqual(response.data['results'][0]['status'], 'CRIADO')
 
 
+class PedidoReviewAPITests(APITestCase):
+    def setUp(self):
+        self.produto = Produto.objects.create(
+            nome='Produto revisado',
+            preco='100.00',
+            tipo='DIGITAL',
+            tamanho_arquivo=100,
+        )
+
+    def test_revisao_calcula_desconto_comercial_e_ajuste_de_pagamento(self):
+        casos = (
+            ('COMUM', 'PIX', '0.0000', '0.00', '100.00', '-5.00', '95.00'),
+            ('COMUM', 'CARTAO_CREDITO', '0.0000', '0.00', '100.00', '3.00', '103.00'),
+            ('VIP', 'PIX', '0.1000', '10.00', '90.00', '-4.50', '85.50'),
+            ('VIP', 'CARTAO_CREDITO', '0.1000', '10.00', '90.00', '2.70', '92.70'),
+        )
+
+        for indice, caso in enumerate(casos):
+            tipo, forma, percentual, desconto, liquido, ajuste, final = caso
+            cliente = Cliente.objects.create(
+                nome=f'Cliente {indice}',
+                email=f'revisao-{indice}@example.com',
+                tipo=tipo,
+            )
+            response = self.client.post('/pedido/revisar/', {
+                'cliente': str(cliente.id),
+                'itens': [{'produto': str(self.produto.id), 'quantidade': 1}],
+                'forma_pagamento': forma,
+            }, format='json')
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                Decimal(str(response.data['percentual_desconto_comercial'])),
+                Decimal(percentual),
+            )
+            self.assertEqual(str(response.data['valor_desconto_comercial']), desconto)
+            self.assertEqual(str(response.data['valor_com_desconto']), liquido)
+            self.assertEqual(str(response.data['ajuste_pagamento']), ajuste)
+            self.assertEqual(str(response.data['valor_final']), final)
+            self.assertEqual(
+                str(response.data['itens'][0]['preco_unitario']),
+                '100.00',
+            )
+
+    def test_pedido_confirmado_mantem_preco_apos_alterar_produto(self):
+        cliente = Cliente.objects.create(
+            nome='Cliente comum',
+            email='snapshot@example.com',
+        )
+        response = self.client.post('/pedido/create/', {
+            'cliente': str(cliente.id),
+            'itens': [{'produto': str(self.produto.id), 'quantidade': 2}],
+            'forma_pagamento': 'PIX',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 201)
+        pedido_id = response.data['id']
+        self.produto.preco = Decimal('250.00')
+        self.produto.save(update_fields=['preco'])
+
+        detalhe = self.client.get(f'/pedido/{pedido_id}/')
+        self.assertEqual(detalhe.status_code, 200)
+        self.assertEqual(detalhe.data['itens'][0]['preco_unitario'], '100.00')
+        self.assertEqual(
+            detalhe.data['itens'][0]['valor_total'],
+            Decimal('200.00'),
+        )
+        self.assertEqual(detalhe.data['valor_total'], '200.00')
+        self.assertEqual(detalhe.data['valor_final'], '190.00')
+
+        pagamento = self.client.post(
+            f'/pedido/{pedido_id}/pagar/',
+            {'forma_pagamento': 'PIX'},
+            format='json',
+        )
+        self.assertEqual(pagamento.status_code, 200)
+        self.assertEqual(pagamento.data['valor_pago'], '190.00')
+
+
 class PedidoServiceTests(TestCase):
     def test_reduz_estoque_na_criacao_e_retorna_no_cancelamento(self):
         cliente = Cliente.objects.create(nome='Maria', email='estoque@example.com')

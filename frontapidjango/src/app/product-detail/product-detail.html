@@ -24,26 +24,52 @@
         <p class="muted">Tamanho do arquivo: {{ produto.tamanho_arquivo }} MB</p>
       }
 
-      <h3>Comprar</h3>
-      <div class="form-grid">
-        <label>Cliente
-          <select [(ngModel)]="clienteId">
-            <option value="">Selecione</option>
-            @for (cliente of clientes; track cliente.id) {
-              <option [value]="cliente.id">{{ cliente.nome }}</option>
-            }
-          </select>
-        </label>
-        @if (!clientes.length) {
-          <p class="muted" role="status">Nenhum cliente disponível para criar um pedido.</p>
-        }
-        <label>Quantidade
-          <input type="number" min="1"
-            [max]="produto.tipo === 'FISICO' ? (produto.estoque ?? 0) : null"
-            [(ngModel)]="quantidade" />
-        </label>
-      </div>
-      <button type="button" (click)="criarPedido()">Criar pedido</button>
+      @if (!orcamento) {
+        <h3>Comprar</h3>
+        <div class="form-grid">
+          <label>Cliente
+            <select [(ngModel)]="clienteId">
+              <option value="">Selecione</option>
+              @for (cliente of clientes; track cliente.id) {
+                <option [value]="cliente.id">{{ cliente.nome }} ({{ cliente.tipo }})</option>
+              }
+            </select>
+          </label>
+          @if (!clientes.length) {
+            <p class="muted" role="status">Nenhum cliente disponível para criar um pedido.</p>
+          }
+          <label>Quantidade
+            <input type="number" min="1"
+              [max]="produto.tipo === 'FISICO' ? (produto.estoque ?? 0) : null"
+              [(ngModel)]="quantidade" />
+          </label>
+          <label>Forma de pagamento
+            <select [(ngModel)]="formaPagamento">
+              <option value="PIX">PIX — 5% de desconto</option>
+              <option value="CARTAO_CREDITO">Cartão de crédito — acréscimo de 3%</option>
+              <option value="BOLETO">Boleto — sem alteração</option>
+            </select>
+          </label>
+        </div>
+        <button type="button" (click)="revisarPedido()" [disabled]="revisandoPedido">
+          {{ revisandoPedido ? 'Calculando...' : 'Revisar pedido' }}
+        </button>
+      } @else {
+        <h3>Revise antes de confirmar</h3>
+        <p><strong>Cliente:</strong> {{ clienteSelecionado?.nome }} ({{ clienteSelecionado?.tipo }})</p>
+        <p><strong>Produto:</strong> {{ orcamento.itens[0].nome_produto }} × {{ orcamento.itens[0].quantidade }}</p>
+        <p><strong>Valor unitário:</strong> R$ {{ orcamento.itens[0].preco_unitario }}</p>
+        <p><strong>Subtotal:</strong> R$ {{ orcamento.valor_total }}</p>
+        <p><strong>Desconto comercial ({{ percentualDesconto(orcamento.percentual_desconto_comercial) }}%):</strong> − R$ {{ orcamento.valor_desconto_comercial }}</p>
+        <p><strong>Após desconto comercial:</strong> R$ {{ orcamento.valor_com_desconto }}</p>
+        <p><strong>Forma de pagamento:</strong> {{ orcamento.forma_pagamento }}</p>
+        <p><strong>Ajuste da forma de pagamento:</strong> R$ {{ orcamento.ajuste_pagamento }}</p>
+        <p class="price"><strong>Valor final:</strong> R$ {{ orcamento.valor_final }}</p>
+        <div class="actions">
+          <button type="button" class="secondary" (click)="voltarDaRevisao()">Voltar e editar</button>
+          <button type="button" (click)="confirmarPedido()">Confirmar pedido</button>
+        </div>
+      }
     </article>
 
     <article class="card" style="flex: 1 1 300px">

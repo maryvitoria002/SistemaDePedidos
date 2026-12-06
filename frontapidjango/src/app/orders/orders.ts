@@ -5,7 +5,7 @@ import { OrderApi } from '../api/order-api';
 import { ClientApi } from '../api/client-api';
 import { ProductApi } from '../api/product-api';
 import { ApiErrorMapper } from '../api/http-api';
-import { Cliente, Pedido, PedidoItem, Produto } from '../models';
+import { Cliente, Pedido, PedidoItem, PedidoOrcamento, Produto } from '../models';
 
 @Component({
   standalone: true,
@@ -23,12 +23,15 @@ export class Orders implements OnInit {
   clientes: Cliente[] = [];
   produtos: Produto[] = [];
   showForm = false;
+  etapaRevisao = false;
   error = '';
   success = '';
   clienteId = '';
-  produtoId = '';
-  quantidade = 1;
   itens: PedidoItem[] = [{ produto: '', quantidade: 1 }];
+  formaPagamento: 'PIX' | 'CARTAO_CREDITO' | 'BOLETO' = 'PIX';
+  orcamento?: PedidoOrcamento;
+  revisando = false;
+  confirmando = false;
   loading = false;
   loadError = false;
   filtroCliente = '';
@@ -97,7 +100,7 @@ export class Orders implements OnInit {
     this.carregar(this.filtroCliente, this.filtroStatus, pagina);
   }
 
-  criar(): void {
+  revisar(): void {
     if (!this.clienteId || this.itens.some(item => !item.produto || item.quantidade <= 0)) {
       this.error = 'Selecione cliente e produtos válidos.';
       return;
@@ -117,18 +120,69 @@ export class Orders implements OnInit {
         }
       }
     }
+    this.error = '';
+    this.revisando = true;
+    this.ordersApi.review({
+      cliente: this.clienteId,
+      itens: this.itens,
+      forma_pagamento: this.formaPagamento,
+    }).subscribe({
+      next: orcamento => {
+        this.orcamento = orcamento;
+        this.etapaRevisao = true;
+        this.revisando = false;
+        this.cdr.detectChanges();
+      },
+      error: error => {
+        this.error = this.errors.map(error);
+        this.revisando = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  confirmar(): void {
+    if (!this.orcamento) return;
+    this.error = '';
+    this.confirmando = true;
     this.ordersApi.create({
       cliente: this.clienteId,
       itens: this.itens,
+      forma_pagamento: this.formaPagamento,
     }).subscribe({
-      next: () => {
-        this.success = 'Pedido criado.';
+      next: pedido => {
+        this.success = `Pedido criado. Valor final: R$ ${pedido.valor_final}.`;
         this.showForm = false;
+        this.etapaRevisao = false;
+        this.orcamento = undefined;
+        this.clienteId = '';
         this.itens = [{ produto: '', quantidade: 1 }];
+        this.confirmando = false;
         this.carregar(this.filtroCliente, this.filtroStatus, 1);
       },
-      error: error => this.error = this.errors.map(error),
+      error: error => {
+        this.error = this.errors.map(error);
+        this.confirmando = false;
+      },
     });
+  }
+
+  voltarDaRevisao(): void {
+    this.etapaRevisao = false;
+    this.orcamento = undefined;
+  }
+
+  fecharFormulario(): void {
+    this.showForm = false;
+    this.voltarDaRevisao();
+  }
+
+  alternarFormulario(): void {
+    if (this.showForm) {
+      this.fecharFormulario();
+    } else {
+      this.showForm = true;
+    }
   }
 
   cancelar(pedido: Pedido): void {
@@ -148,6 +202,14 @@ export class Orders implements OnInit {
 
   nomeCliente(clienteId: string): string {
     return this.clientes.find(cliente => cliente.id === clienteId)?.nome ?? clienteId.slice(0, 8);
+  }
+
+  get clienteSelecionado(): Cliente | undefined {
+    return this.clientes.find(cliente => cliente.id === this.clienteId);
+  }
+
+  percentualDesconto(valor: string): string {
+    return (Number(valor) * 100).toFixed(0);
   }
 
   adicionarItem(): void {

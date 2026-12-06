@@ -98,7 +98,7 @@
       <table>
         <thead>
           <tr>
-            <th>ID</th><th>Status</th><th>Valor total</th><th>Valor pago</th><th>Forma de pagamento</th><th>Status do pagamento</th>
+            <th>ID</th><th>Status</th><th>Valor final</th><th>Valor pago</th><th>Forma de pagamento</th><th>Status do pagamento</th>
           </tr>
         </thead>
         <tbody>
@@ -106,7 +106,7 @@
             <tr>
               <td>{{ pedido.id.slice(0, 8) }}</td>
               <td><span class="badge">{{ pedido.status }}</span></td>
-              <td>R$ {{ pedido.valor_total }}</td>
+              <td>R$ {{ pedido.valor_final }}</td>
               <td>R$ {{ pedido.valor_pago }}</td>
               <td>{{ pedido.forma_pagamento || '-' }}</td>
               <td>{{ pedido.status_pagamento }}</td>

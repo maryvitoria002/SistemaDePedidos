@@ -3,7 +3,7 @@
     <h1>Pedidos</h1>
     <p class="muted">Crie, pague ou cancele pedidos.</p>
   </div>
-  <button type="button" (click)="showForm = !showForm">
+  <button type="button" (click)="alternarFormulario()">
     {{ showForm ? 'Cancelar' : 'Novo pedido' }}
   </button>
 </div>
@@ -12,42 +12,86 @@
 @if (success) { <p class="success">{{ success }}</p> }
 
 @if (showForm) {
-  <form class="card" (ngSubmit)="criar()">
-    <h2>Novo pedido</h2>
-    <div class="form-grid">
-      <label>Cliente
-        <select [(ngModel)]="clienteId" name="cliente">
-          <option value="">Selecione</option>
-          @for (cliente of clientes; track cliente.id) {
-            <option [value]="cliente.id">{{ cliente.nome }}</option>
+  <form class="card" (ngSubmit)="revisar()">
+    @if (!etapaRevisao) {
+      <h2>Novo pedido</h2>
+      <div class="form-grid">
+        <label>Cliente
+          <select [(ngModel)]="clienteId" name="cliente">
+            <option value="">Selecione</option>
+            @for (cliente of clientes; track cliente.id) {
+              <option [value]="cliente.id">{{ cliente.nome }} ({{ cliente.tipo }})</option>
+            }
+          </select>
+        </label>
+        <div style="flex: 1 1 100%">
+          <h3>Itens do pedido</h3>
+          @for (item of itens; track $index) {
+            <div class="form-grid">
+              <label>Produto
+                <select [(ngModel)]="item.produto" [name]="'produto-' + $index">
+                  <option value="">Selecione</option>
+                  @for (produto of produtos; track produto.id) {
+                    <option [value]="produto.id" [disabled]="produto.tipo === 'FISICO' && (produto.estoque ?? 0) === 0">
+                      {{ produto.nome }} - R$ {{ produto.preco }}
+                      @if (produto.tipo === 'FISICO') { - Estoque: {{ produto.estoque ?? 0 }} }
+                    </option>
+                  }
+                </select>
+              </label>
+              <label>Quantidade
+                <input type="number" min="1" [(ngModel)]="item.quantidade" [name]="'quantidade-' + $index" />
+              </label>
+              <button type="button" class="danger" (click)="removerItem($index)">Remover</button>
+            </div>
           }
-        </select>
-      </label>
-      <div style="flex: 1 1 100%">
-        <h3>Itens do pedido</h3>
-        @for (item of itens; track $index) {
-          <div class="form-grid">
-            <label>Produto
-              <select [(ngModel)]="item.produto" [name]="'produto-' + $index">
-                <option value="">Selecione</option>
-                @for (produto of produtos; track produto.id) {
-                  <option [value]="produto.id" [disabled]="produto.tipo === 'FISICO' && (produto.estoque ?? 0) === 0">
-                    {{ produto.nome }} - R$ {{ produto.preco }}
-                    @if (produto.tipo === 'FISICO') { - Estoque: {{ produto.estoque ?? 0 }} }
-                  </option>
-                }
-              </select>
-            </label>
-            <label>Quantidade
-              <input type="number" min="1" [(ngModel)]="item.quantidade" [name]="'quantidade-' + $index" />
-            </label>
-            <button type="button" class="danger" (click)="removerItem($index)">Remover</button>
-          </div>
-        }
-        <button type="button" class="secondary" (click)="adicionarItem()">Adicionar produto</button>
+          <button type="button" class="secondary" (click)="adicionarItem()">Adicionar produto</button>
+        </div>
+        <label>Forma de pagamento
+          <select [(ngModel)]="formaPagamento" name="formaPagamento">
+            <option value="PIX">PIX — 5% de desconto</option>
+            <option value="CARTAO_CREDITO">Cartão de crédito — acréscimo de 3%</option>
+            <option value="BOLETO">Boleto — sem alteração</option>
+          </select>
+        </label>
       </div>
-    </div>
-    <button type="submit">Criar pedido</button>
+      <button type="submit" [disabled]="revisando">
+        {{ revisando ? 'Calculando...' : 'Revisar pedido' }}
+      </button>
+    } @else if (orcamento) {
+      <h2>Revise o pedido antes de confirmar</h2>
+      <p><strong>Cliente:</strong> {{ clienteSelecionado?.nome }} ({{ clienteSelecionado?.tipo }})</p>
+      <p><strong>Forma de pagamento:</strong> {{ orcamento.forma_pagamento }}</p>
+      <table>
+        <thead>
+          <tr><th>Produto</th><th>Quantidade</th><th>Valor unitário</th><th>Subtotal</th></tr>
+        </thead>
+        <tbody>
+          @for (item of orcamento.itens; track $index) {
+            <tr>
+              <td>{{ item.nome_produto }}</td>
+              <td>{{ item.quantidade }}</td>
+              <td>R$ {{ item.preco_unitario }}</td>
+              <td>R$ {{ item.valor_total }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p><strong>Subtotal:</strong> R$ {{ orcamento.valor_total }}</p>
+      <p>
+        <strong>Desconto comercial ({{ percentualDesconto(orcamento.percentual_desconto_comercial) }}%):</strong>
+        − R$ {{ orcamento.valor_desconto_comercial }}
+      </p>
+      <p><strong>Após desconto comercial:</strong> R$ {{ orcamento.valor_com_desconto }}</p>
+      <p><strong>Ajuste da forma de pagamento:</strong> R$ {{ orcamento.ajuste_pagamento }}</p>
+      <p class="price"><strong>Valor final:</strong> R$ {{ orcamento.valor_final }}</p>
+      <div class="actions">
+        <button type="button" class="secondary" (click)="voltarDaRevisao()">Voltar e editar</button>
+        <button type="button" (click)="confirmar()" [disabled]="confirmando">
+          {{ confirmando ? 'Confirmando...' : 'Confirmar pedido' }}
+        </button>
+      </div>
+    }
   </form>
 }
 
@@ -83,7 +127,7 @@
   <table style="margin-top: 16px">
     <thead>
       <tr>
-        <th>ID</th><th>Cliente</th><th>Status</th><th>Valor total</th><th>Valor pago</th><th>Forma de pagamento</th><th>Status do pagamento</th><th></th>
+        <th>ID</th><th>Cliente</th><th>Status</th><th>Valor final</th><th>Valor pago</th><th>Forma de pagamento</th><th>Status do pagamento</th><th></th>
       </tr>
     </thead>
     <tbody>
@@ -92,7 +136,7 @@
           <td>{{ pedido.id.slice(0, 8) }}</td>
           <td>{{ nomeCliente(pedido.cliente) }}</td>
           <td><span class="badge">{{ pedido.status }}</span></td>
-          <td>R$ {{ pedido.valor_total }}</td>
+          <td>R$ {{ pedido.valor_final }}</td>
           <td>R$ {{ pedido.valor_pago }}</td>
           <td>{{ pedido.forma_pagamento || '-' }}</td>
           <td>{{ pedido.status_pagamento }}</td>

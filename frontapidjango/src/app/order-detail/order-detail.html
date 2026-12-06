@@ -23,7 +23,11 @@
     <p><strong>Status do pedido:</strong> {{ pedido.status }}</p>
     <p><strong>Status do pagamento:</strong> {{ pedido.status_pagamento }}</p>
     <p><strong>Forma de pagamento:</strong> {{ pedido.forma_pagamento || '-' }}</p>
-    <p class="price">Valor total: R$ {{ pedido.valor_total }}</p>
+    <p><strong>Subtotal:</strong> R$ {{ pedido.valor_total }}</p>
+    <p><strong>Desconto comercial:</strong> {{ percentualDesconto(pedido.percentual_desconto_comercial) }}% (− R$ {{ pedido.valor_desconto_comercial }})</p>
+    <p><strong>Após desconto comercial:</strong> R$ {{ pedido.valor_com_desconto }}</p>
+    <p><strong>Ajuste da forma de pagamento:</strong> R$ {{ pedido.ajuste_pagamento }}</p>
+    <p class="price">Valor final: R$ {{ pedido.valor_final }}</p>
     <p><strong>Valor pago:</strong> R$ {{ pedido.valor_pago }}</p>
 
     <h2>Produtos</h2>
@@ -34,10 +38,10 @@
       <tbody>
         @for (item of pedido.itens || []; track item.produto) {
           <tr>
-            <td>{{ nomeProduto(item.produto) }}</td>
+          <td>{{ item.nome_produto || nomeProduto(item.produto) }}</td>
             <td>{{ item.quantidade }}</td>
-            <td>R$ {{ precoUnitario(item.produto) }}</td>
-            <td>R$ {{ totalProduto(item.produto, item.quantidade) }}</td>
+          <td>R$ {{ item.preco_unitario }}</td>
+          <td>R$ {{ item.valor_total }}</td>
           </tr>
         } @empty {
           @if (pedido.produtos.length) {
@@ -45,8 +49,8 @@
               <tr>
                 <td>{{ nomeProduto(id) }}</td>
                 <td>1</td>
-                <td>R$ {{ precoUnitario(id) }}</td>
-                <td>R$ {{ precoUnitario(id) }}</td>
+                <td>—</td>
+                <td>—</td>
               </tr>
             }
           } @else {

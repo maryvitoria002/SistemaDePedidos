@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { PaginatedResponse, Pedido } from '../models';
+import { PaginatedResponse, Pedido, PedidoOrcamento } from '../models';
 import { HttpApiConfig } from './http-api';
 
 @Injectable({ providedIn: 'root' })
@@ -25,6 +25,13 @@ export class OrderApi {
 
   create(body: Record<string, unknown>): Observable<Pedido> {
     return this.http.post<Pedido>(`${this.config.baseUrl}/pedido/create/`, body);
+  }
+
+  review(body: Record<string, unknown>): Observable<PedidoOrcamento> {
+    return this.http.post<PedidoOrcamento>(
+      `${this.config.baseUrl}/pedido/revisar/`,
+      body,
+    );
   }
 
   update(id: string, body: Record<string, unknown>): Observable<Pedido> {

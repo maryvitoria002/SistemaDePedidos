@@ -5,7 +5,7 @@ import { ProductApi } from '../api/product-api';
 import { ClientApi } from '../api/client-api';
 import { OrderApi } from '../api/order-api';
 import { ApiErrorMapper } from '../api/http-api';
-import { Cliente, Produto } from '../models';
+import { Cliente, PedidoOrcamento, Produto } from '../models';
 
 @Component({
   standalone: true,
@@ -25,6 +25,9 @@ export class ProductDetail implements OnInit {
   clientes: Cliente[] = [];
   clienteId = '';
   quantidade = 1;
+  formaPagamento: 'PIX' | 'CARTAO_CREDITO' | 'BOLETO' = 'PIX';
+  orcamento?: PedidoOrcamento;
+  revisandoPedido = false;
   preco = '';
   estoque: number | null = null;
   peso = '';
@@ -76,7 +79,15 @@ export class ProductDetail implements OnInit {
     });
   }
 
-  criarPedido(): void {
+  get clienteSelecionado(): Cliente | undefined {
+    return this.clientes.find(cliente => cliente.id === this.clienteId);
+  }
+
+  percentualDesconto(valor: string): string {
+    return (Number(valor) * 100).toFixed(0);
+  }
+
+  revisarPedido(): void {
     if (!this.produto || !this.clienteId) {
       this.error = 'Selecione um cliente.';
       return;
@@ -93,13 +104,38 @@ export class ProductDetail implements OnInit {
       }
     }
     this.error = '';
+    this.revisandoPedido = true;
+    this.ordersApi.review({
+      cliente: this.clienteId,
+      itens: [{ produto: this.produto.id, quantidade: this.quantidade }],
+      forma_pagamento: this.formaPagamento,
+    }).subscribe({
+      next: orcamento => {
+        this.orcamento = orcamento;
+        this.revisandoPedido = false;
+        this.cdr.detectChanges();
+      },
+      error: error => {
+        this.error = this.errors.map(error);
+        this.revisandoPedido = false;
+      },
+    });
+  }
+
+  confirmarPedido(): void {
+    if (!this.produto || !this.orcamento) return;
     this.ordersApi.create({
       cliente: this.clienteId,
       itens: [{ produto: this.produto.id, quantidade: this.quantidade }],
+      forma_pagamento: this.formaPagamento,
     }).subscribe({
       next: () => this.router.navigate(['/pedidos']),
       error: error => this.error = this.errors.map(error),
     });
+  }
+
+  voltarDaRevisao(): void {
+    this.orcamento = undefined;
   }
 
   salvar(): void {

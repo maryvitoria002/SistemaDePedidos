@@ -168,7 +168,8 @@ Exemplo de cliente:
 |---|---|---|
 | `GET` | `/pedido/` | Lista os pedidos |
 | `GET` | `/pedido/<uuid:id>/` | Busca um pedido |
-| `POST` | `/pedido/create/` | Cria um pedido com um item |
+| `POST` | `/pedido/revisar/` | Calcula uma prévia do pedido |
+| `POST` | `/pedido/create/` | Confirma e cria o pedido |
 | `PUT` | `/pedido/<uuid:id>/update/` | Atualiza campos permitidos |
 | `DELETE` | `/pedido/<uuid:id>/delete/` | Remove pedidos elegíveis |
 | `POST` | `/pedido/<uuid:id>/pagar/` | Efetua o pagamento |
@@ -188,9 +189,12 @@ Exemplo de criação:
       "produto": "uuid-do-produto-2",
       "quantidade": 1
     }
-  ]
+  ],
+  "forma_pagamento": "PIX"
 }
 ```
+
+Antes de confirmar, `POST /pedido/revisar/` recebe cliente, itens e forma de pagamento e devolve o resumo calculado pelo backend. Na confirmação, `POST /pedido/create/` recalcula os valores e congela o preço unitário e os totais comerciais no pedido. Mudanças posteriores no cadastro do produto não alteram o histórico.
 
 
 
@@ -227,6 +231,8 @@ As formas de pagamento aceitas são `PIX`, `CARTAO_CREDITO` e `BOLETO`.
 - Produtos físicos têm o estoque reduzido na criação do pedido.
 - Produtos físicos têm o estoque restaurado ao cancelar ou excluir um pedido ainda não pago.
 - Cliente e produto não podem ser alterados depois da criação.
+- Preço unitário, desconto comercial e ajuste de pagamento ficam registrados quando o pedido é confirmado.
+- Se a forma de pagamento foi escolhida na confirmação, ela não pode ser alterada ao pagar.
 - Pedidos pagos ou cancelados não podem ser alterados ou excluídos.
 - Um pedido pago não pode ser cancelado.
 - Ao pagar, o pedido recebe o status `PAGO` e o pagamento recebe `PAGO`.

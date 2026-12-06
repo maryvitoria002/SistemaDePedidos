@@ -40,6 +40,9 @@ export class Payment implements OnInit {
     this.ordersApi.get(id).subscribe({
       next: pedido => {
         this.pedido = pedido;
+        if (pedido.forma_pagamento) {
+          this.formaPagamento = pedido.forma_pagamento;
+        }
         this.loading = false;
         this.cdr.detectChanges();
       },

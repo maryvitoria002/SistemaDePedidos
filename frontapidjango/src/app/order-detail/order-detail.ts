@@ -76,12 +76,7 @@ export class OrderDetail implements OnInit {
     return this.produtos.find(produto => produto.id === id)?.nome ?? id.slice(0, 8);
   }
 
-  precoUnitario(id: string): string {
-    return this.produtos.find(produto => produto.id === id)?.preco ?? '0.00';
-  }
-
-  totalProduto(id: string, quantidade: number): string {
-    const preco = Number(this.precoUnitario(id));
-    return (preco * quantidade).toFixed(2);
+  percentualDesconto(valor: string): string {
+    return (Number(valor) * 100).toFixed(0);
   }
 }

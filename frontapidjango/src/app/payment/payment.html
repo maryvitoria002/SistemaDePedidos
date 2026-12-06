@@ -11,11 +11,14 @@
   <section class="card panel" style="margin-top:16px">
     <span class="badge">{{ pedido.status }}</span>
     <h1>Pagamento do pedido</h1>
-    <p><strong>Total:</strong> R$ {{ pedido.valor_total }}</p>
-    <p><strong>Valor com desconto:</strong> R$ {{ pedido.valor_com_desconto }}</p>
+    <p><strong>Subtotal:</strong> R$ {{ pedido.valor_total }}</p>
+    <p><strong>Desconto comercial:</strong> − R$ {{ pedido.valor_desconto_comercial }}</p>
+    <p><strong>Após desconto comercial:</strong> R$ {{ pedido.valor_com_desconto }}</p>
+    <p><strong>Ajuste da forma de pagamento:</strong> R$ {{ pedido.ajuste_pagamento }}</p>
+    <p class="price"><strong>Valor final:</strong> R$ {{ pedido.valor_final }}</p>
 
     <label>Forma de pagamento
-      <select [(ngModel)]="formaPagamento">
+      <select [(ngModel)]="formaPagamento" [disabled]="!!pedido.forma_pagamento">
         <option value="PIX">PIX — 5% de desconto</option>
         <option value="CARTAO_CREDITO">Cartão de crédito — acréscimo de 3%</option>
         <option value="BOLETO">Boleto — sem alteração</option>

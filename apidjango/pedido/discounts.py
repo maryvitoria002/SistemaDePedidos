@@ -1,4 +1,5 @@
 from decimal import Decimal
+from types import SimpleNamespace
 
 
 class DiscountPolicy:
@@ -34,3 +35,8 @@ class DescontoComercial:
     @classmethod
     def maior_desconto(cls, pedido) -> Decimal:
         return max(policy.calcular(pedido) for policy in cls.policies)
+
+    @classmethod
+    def calcular(cls, cliente, valor_total: Decimal) -> Decimal:
+        pedido = SimpleNamespace(cliente=cliente, valor_total=valor_total)
+        return cls.maior_desconto(pedido)

@@ -280,8 +280,21 @@ Exemplo: `GET /pedido/?cliente=<uuid>&status=CRIADO&page=2`
       "cliente": "uuid",
       "status": "CRIADO",
       "produtos": ["uuid"],
+      "itens": [
+        {
+          "produto": "uuid",
+          "nome_produto": "Livro de Python",
+          "quantidade": 2,
+          "preco_unitario": "89.90",
+          "valor_total": "179.80"
+        }
+      ],
       "valor_total": "179.80",
       "valor_com_desconto": "179.80",
+      "percentual_desconto_comercial": "0.0000",
+      "valor_desconto_comercial": "0.00",
+      "ajuste_pagamento": "0.00",
+      "valor_final": "179.80",
       "status_pagamento": "PENDENTE",
       "forma_pagamento": null,
       "valor_pago": "0.00"
@@ -301,9 +314,30 @@ Busca um pedido pelo ID.
 - `200 OK`: dados do pedido.
 - `404 Not Found`: pedido inexistente.
 
+### `POST /pedido/revisar/`
+
+Calcula no backend uma prévia dos valores, sem criar o pedido nem reservar estoque.
+
+**Entrada:**
+
+```json
+{
+  "cliente": "uuid-do-cliente",
+  "itens": [
+    {
+      "produto": "uuid-do-produto",
+      "quantidade": 2
+    }
+  ],
+  "forma_pagamento": "PIX"
+}
+```
+
+**Saída:** `200 OK`, com os itens e os valores calculados: subtotal (`valor_total`), percentual e valor do desconto comercial, valor após desconto, ajuste da forma de pagamento e `valor_final`.
+
 ### `POST /pedido/create/`
 
-Cria um pedido com um único item.
+Confirma e cria o pedido. Os valores são recalculados no backend; preços, desconto e ajuste são copiados para o pedido nesse momento.
 
 **Entrada:**
 
@@ -314,6 +348,7 @@ Cria um pedido com um único item.
 | `produto` | UUID | Não* | Produto único no formato antigo |
 | `quantidade` | inteiro | Não* | Quantidade no formato antigo |
 | `status` | string | Não | Geralmente `CRIADO` |
+| `forma_pagamento` | string | Não | `PIX`, `CARTAO_CREDITO` ou `BOLETO`; quando enviada, fica registrada no pedido |
 
 `*` Use `itens` para mais de um produto ou o par `produto`/`quantidade` para um único produto.
 
@@ -331,7 +366,8 @@ Exemplo:
       "produto": "uuid-do-produto-2",
       "quantidade": 1
     }
-  ]
+  ],
+  "forma_pagamento": "PIX"
 }
 ```
 
@@ -346,8 +382,11 @@ O pedido é criado com:
 
 - `status`: `CRIADO`
 - `status_pagamento`: `PENDENTE`
-- `forma_pagamento`: `null`
+- `forma_pagamento`: a forma informada, ou `null` no formato compatível antigo
 - `valor_pago`: `0.00`
+- `valor_final`: total calculado para a forma escolhida (ou valor após desconto quando nenhuma forma for enviada)
+
+O preço unitário de cada item é registrado em `POST /pedido/create/`, após a revisão e no momento da confirmação. Atualizações posteriores no cadastro do produto não mudam os valores do pedido. A prévia de `/pedido/revisar/` não reserva estoque nem congela preços; a criação valida e registra os valores vigentes naquele instante.
 
 ### `PUT /pedido/<uuid:id>/update/`
 
@@ -407,8 +446,21 @@ Exemplo:
   "cliente": "uuid",
   "status": "PAGO",
   "produtos": ["uuid"],
+  "itens": [
+    {
+      "produto": "uuid",
+      "nome_produto": "Livro de Python",
+      "quantidade": 2,
+      "preco_unitario": "89.90",
+      "valor_total": "179.80"
+    }
+  ],
   "valor_total": "179.80",
   "valor_com_desconto": "179.80",
+  "percentual_desconto_comercial": "0.0000",
+  "valor_desconto_comercial": "0.00",
+  "ajuste_pagamento": "-8.99",
+  "valor_final": "170.81",
   "status_pagamento": "PAGO",
   "forma_pagamento": "PIX",
   "valor_pago": "170.81"
@@ -419,6 +471,8 @@ Exemplo:
 
 - `400 Bad Request`: forma ausente ou inválida, pedido já pago/cancelado ou sem itens.
 - `404 Not Found`: pedido inexistente.
+
+Se a forma de pagamento foi escolhida na criação, o pagamento deve usar a mesma forma e o valor registrado; não é possível alterá-la após a confirmação.
 
 #### Ajustes de pagamento
 
@@ -474,5 +528,6 @@ python manage.py createsuperuser
 - Pedido pago não pode ser cancelado.
 - Pedido pago ou cancelado não pode ser excluído.
 - Pedido pago ou cancelado não pode ser alterado.
+- O preço unitário e os valores comerciais são registrados na confirmação do pedido e não mudam quando o produto ou cliente é atualizado.
 - Produtos físicos têm o estoque reduzido ao criar o pedido.
 - Produtos físicos têm o estoque restaurado ao cancelar ou excluir um pedido ainda não pago.

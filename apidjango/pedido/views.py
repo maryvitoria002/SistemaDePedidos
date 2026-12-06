@@ -4,7 +4,7 @@ from rest_framework import status
 
 from .models import Pedido
 from .pagination import PedidoPagination
-from .serializers import PedidoSerializer
+from .serializers import PedidoReviewInputSerializer, PedidoSerializer
 from .services import PedidoService
 
 service = PedidoService()
@@ -46,6 +46,7 @@ def create_pedido(request):
             produto=dados.get('produto'),
             quantidade=dados.get('quantidade'),
             itens=itens,
+            forma_pagamento=dados.get('forma_pagamento'),
         )
     except ValueError as error:
         return Response(
@@ -53,6 +54,15 @@ def create_pedido(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
     return Response(PedidoSerializer(pedido).data, status=status.HTTP_201_CREATED)
+
+
+@api_view(['POST'])
+def revisar_pedido(request):
+    serializer = PedidoReviewInputSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    orcamento = service.calcular_orcamento(**serializer.validated_data)
+    return Response(orcamento, status=status.HTTP_200_OK)
+
 
 @api_view(['PUT'])
 def update_pedido(request, id):
