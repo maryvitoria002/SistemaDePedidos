@@ -89,6 +89,74 @@ class PedidoSearchTests(APITestCase):
         self.assertEqual(response.data['results'][0]['status'], 'CRIADO')
 
 
+class PedidoProductSnapshotTests(APITestCase):
+    def test_create_endpoint_saves_order_pricing_values(self):
+        cliente = Cliente.objects.create(
+            nome='Maria',
+            email='create-order@example.com',
+        )
+        produto = Produto.objects.create(
+            nome='Curso',
+            preco='20.00',
+            tipo='DIGITAL',
+        )
+
+        response = self.client.post(
+            '/pedido/create/',
+            {
+                'cliente': str(cliente.id),
+                'itens': [{'produto': str(produto.id), 'quantidade': 2}],
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        pedido = Pedido.objects.get(pk=response.data['id'])
+        self.assertEqual(pedido.valor_total, Decimal('40.00'))
+        self.assertEqual(pedido.percentual_desconto_comercial, Decimal('0.0000'))
+        self.assertEqual(pedido.valor_com_desconto, Decimal('40.0000'))
+
+    def test_order_preserves_item_name_and_price_after_product_update_and_deletion(self):
+        cliente = Cliente.objects.create(
+            nome='Maria',
+            email='snapshot@example.com',
+        )
+        produto = Produto.objects.create(
+            nome='Caderno',
+            preco='12.50',
+            tipo='DIGITAL',
+        )
+        pedido = PedidoService().criar(
+            cliente=cliente,
+            produto=produto,
+            quantidade=2,
+        )
+
+        produto.nome = 'Caderno atualizado'
+        produto.preco = '99.00'
+        produto.save(update_fields=['nome', 'preco'])
+
+        response = self.client.get(f'/pedido/{pedido.id}/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['valor_total'], '25.00')
+        self.assertEqual(response.data['itens'][0]['nome_produto'], 'Caderno')
+        self.assertEqual(response.data['itens'][0]['preco_unitario'], '12.50')
+
+        produto.delete()
+        pedido.refresh_from_db()
+        self.assertEqual(pedido.itens.count(), 1)
+        self.assertEqual(pedido.valor_total, Decimal('25.00'))
+
+        response = self.client.get(f'/pedido/{pedido.id}/')
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.data['itens'][0]['produto'])
+        self.assertEqual(response.data['itens'][0]['nome_produto'], 'Caderno')
+        self.assertEqual(response.data['itens'][0]['preco_unitario'], '12.50')
+
+        pedido = PedidoService().pagar(pedido, 'BOLETO')
+        self.assertEqual(pedido.valor_pago, Decimal('25.00'))
+
+
 class PedidoServiceTests(TestCase):
     def test_reduz_estoque_na_criacao_e_retorna_no_cancelamento(self):
         cliente = Cliente.objects.create(nome='Maria', email='estoque@example.com')

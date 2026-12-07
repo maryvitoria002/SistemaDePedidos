@@ -4,13 +4,25 @@ from .models import Pedido, StatusPedido, StatusPagamento, FormaPagamento
 
 
 class PedidoItemSerializer(serializers.Serializer):
-    produto = serializers.PrimaryKeyRelatedField(queryset=Produto.objects.all())
+    produto = serializers.PrimaryKeyRelatedField(
+        queryset=Produto.objects.all(),
+        required=False,
+        allow_null=True,
+    )
     quantidade = serializers.IntegerField(min_value=1)
+    nome_produto = serializers.CharField(read_only=True)
+    preco_unitario = serializers.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        read_only=True,
+    )
 
-
-class PedidoItemOutputSerializer(serializers.Serializer):
-    produto = serializers.PrimaryKeyRelatedField(read_only=True)
-    quantidade = serializers.IntegerField(read_only=True)
+    def validate(self, attrs):
+        if attrs.get('produto') is None:
+            raise serializers.ValidationError(
+                {'produto': 'Selecione um produto válido.'}
+            )
+        return attrs
 
 
 class PedidoSerializer(serializers.ModelSerializer):
