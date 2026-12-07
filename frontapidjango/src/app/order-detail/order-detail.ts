@@ -2,9 +2,8 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OrderApi } from '../api/order-api';
 import { ClientApi } from '../api/client-api';
-import { ProductApi } from '../api/product-api';
 import { ApiErrorMapper } from '../api/http-api';
-import { Cliente, Pedido, Produto } from '../models';
+import { Cliente, Pedido, PedidoItemDetalhe } from '../models';
 
 @Component({
   standalone: true,
@@ -16,12 +15,10 @@ export class OrderDetail implements OnInit {
   private route = inject(ActivatedRoute);
   private ordersApi = inject(OrderApi);
   private clientsApi = inject(ClientApi);
-  private productsApi = inject(ProductApi);
   private errors = inject(ApiErrorMapper);
   private cdr = inject(ChangeDetectorRef);
   pedido?: Pedido;
   cliente?: Cliente;
-  produtos: Produto[] = [];
   error = '';
   loadError = '';
   loading = false;
@@ -60,28 +57,17 @@ export class OrderDetail implements OnInit {
       },
     });
 
-    this.productsApi.list().subscribe({
-      next: produtos => {
-        this.produtos = produtos;
-        this.cdr.detectChanges();
-      },
-      error: error => {
-        this.error = this.errors.map(error);
-        this.cdr.detectChanges();
-      },
-    });
   }
 
-  nomeProduto(id: string): string {
-    return this.produtos.find(produto => produto.id === id)?.nome ?? id.slice(0, 8);
+  nomeProduto(item: PedidoItemDetalhe): string {
+    return item.nome_produto;
   }
 
-  precoUnitario(id: string): string {
-    return this.produtos.find(produto => produto.id === id)?.preco ?? '0.00';
+  precoUnitario(item: PedidoItemDetalhe): string {
+    return item.preco_unitario;
   }
 
-  totalProduto(id: string, quantidade: number): string {
-    const preco = Number(this.precoUnitario(id));
-    return (preco * quantidade).toFixed(2);
+  totalProduto(item: PedidoItemDetalhe): string {
+    return (Number(item.preco_unitario) * item.quantidade).toFixed(2);
   }
 }
