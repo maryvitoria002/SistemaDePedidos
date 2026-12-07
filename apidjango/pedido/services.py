@@ -140,12 +140,12 @@ class PedidoService:
 
     @transaction.atomic
     def cancelar(self, pedido):
+        pedido = Pedido.objects.select_for_update().prefetch_related('itens__produto').get(pk=pedido.pk)
         if pedido.status == 'PAGO':
             raise ValueError('Um pedido pago não pode ser cancelado.')
         if pedido.status == 'CANCELADO':
             raise ValueError('O pedido já está cancelado.')
 
-        pedido = Pedido.objects.select_for_update().prefetch_related('itens__produto').get(pk=pedido.pk)
         for item in pedido.itens.all():
             if item.produto_id is None:
                 continue

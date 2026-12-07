@@ -1,10 +1,11 @@
 from django.test import TestCase
 from rest_framework.test import APITestCase
 from decimal import Decimal
+from unittest.mock import patch
 from cliente.models import Cliente
 from produto.models import Produto
-from .models import Pedido
-from .services import PedidoService
+from .models import Pedido, PedidoProduto
+from .services import PedidoRepository, PedidoService
 from .discounts import DescontoComercial
 from .payments import PaymentFactory
 
@@ -180,6 +181,11 @@ class PedidoServiceTests(TestCase):
         produto.refresh_from_db()
         self.assertEqual(produto.estoque, 5)
 
+        with self.assertRaisesRegex(ValueError, 'já está cancelado'):
+            PedidoService().cancelar(pedido)
+        produto.refresh_from_db()
+        self.assertEqual(produto.estoque, 5)
+
     def test_cria_pedido_com_multiplos_produtos(self):
         cliente = Cliente.objects.create(nome='Maria', email='multi@example.com')
         livro = Produto.objects.create(
@@ -219,12 +225,90 @@ class PedidoServiceTests(TestCase):
             estoque=1,
         )
 
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, 'Estoque insuficiente'):
             PedidoService().criar(
                 cliente=cliente,
                 produto=produto,
                 quantidade=2,
             )
+        produto.refresh_from_db()
+        self.assertEqual(produto.estoque, 1)
+        self.assertFalse(Pedido.objects.filter(cliente=cliente).exists())
+
+    def test_soma_de_linhas_do_mesmo_produto_nao_pode_ultrapassar_estoque(self):
+        cliente = Cliente.objects.create(
+            nome='Maria',
+            email='estoque-repetido@example.com',
+        )
+        produto = Produto.objects.create(
+            nome='Livro',
+            preco='10.00',
+            tipo='FISICO',
+            peso='1.00',
+            estoque=5,
+        )
+
+        with self.assertRaisesRegex(ValueError, 'Estoque insuficiente'):
+            PedidoService().criar(
+                cliente=cliente,
+                itens=[
+                    {'produto': produto, 'quantidade': 3},
+                    {'produto': produto, 'quantidade': 3},
+                ],
+            )
+
+        produto.refresh_from_db()
+        self.assertEqual(produto.estoque, 5)
+        self.assertFalse(Pedido.objects.filter(cliente=cliente).exists())
+
+    def test_falha_ao_criar_segundo_item_reverte_pedido_itens_e_estoque(self):
+        cliente = Cliente.objects.create(
+            nome='Maria',
+            email='falha-item@example.com',
+        )
+        primeiro = Produto.objects.create(
+            nome='Primeiro',
+            preco='10.00',
+            tipo='FISICO',
+            peso='1.00',
+            estoque=5,
+        )
+        segundo = Produto.objects.create(
+            nome='Segundo',
+            preco='20.00',
+            tipo='FISICO',
+            peso='1.00',
+            estoque=4,
+        )
+        repository = PedidoRepository()
+        criar_item_original = repository.criar_item
+        chamadas = 0
+
+        def falhar_no_segundo_item(**dados):
+            nonlocal chamadas
+            chamadas += 1
+            if chamadas == 2:
+                raise RuntimeError('Falha simulada ao salvar o item.')
+            return criar_item_original(**dados)
+
+        with patch.object(repository, 'criar_item', side_effect=falhar_no_segundo_item):
+            with self.assertRaisesRegex(RuntimeError, 'Falha simulada'):
+                PedidoService(repository=repository).criar(
+                    cliente=cliente,
+                    itens=[
+                        {'produto': primeiro, 'quantidade': 2},
+                        {'produto': segundo, 'quantidade': 1},
+                    ],
+                )
+
+        self.assertEqual(chamadas, 2)
+        self.assertFalse(Pedido.objects.filter(cliente=cliente).exists())
+        self.assertEqual(PedidoProduto.objects.count(), 0)
+        primeiro.refresh_from_db()
+        segundo.refresh_from_db()
+        self.assertEqual(primeiro.estoque, 5)
+        self.assertEqual(segundo.estoque, 4)
+
 
     def test_cria_pedido_com_item(self):
         cliente = Cliente.objects.create(nome='Maria', email='maria@example.com')
@@ -377,6 +461,8 @@ class PedidoServiceTests(TestCase):
 
         with self.assertRaises(ValueError):
             PedidoService().atualizar(pedido, status='CRIADO')
+        pedido.refresh_from_db()
+        self.assertEqual(pedido.status, 'PAGO')
 
     def test_pedido_cancelado_nao_pode_receber_pagamento(self):
         cliente = Cliente.objects.create(nome='Maria', email='maria4@example.com')
