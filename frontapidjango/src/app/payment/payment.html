@@ -10,19 +10,45 @@
 } @else if (pedido) {
   <section class="card panel" style="margin-top:16px">
     <span class="badge">{{ pedido.status }}</span>
-    <h1>Pagamento do pedido</h1>
-    <p><strong>Total:</strong> R$ {{ pedido.valor_total }}</p>
-    <p><strong>Valor com desconto:</strong> R$ {{ pedido.valor_com_desconto }}</p>
+    <h1>Revise seu pedido antes de pagar</h1>
+    <p><strong>Cliente:</strong> {{ cliente?.nome }}</p>
+
+    <h2>Itens do pedido</h2>
+    <table>
+      <thead>
+        <tr><th>Produto</th><th>Quantidade</th><th>Preço unitário</th><th>Total</th></tr>
+      </thead>
+      <tbody>
+        @for (item of itens; track $index) {
+          <tr>
+            <td>{{ item.nome_produto }}</td>
+            <td>{{ item.quantidade }}</td>
+            <td>R$ {{ item.preco_unitario }}</td>
+            <td>R$ {{ totalItem(item) }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4" class="muted">Este pedido não possui itens.</td></tr>
+        }
+      </tbody>
+    </table>
+
+    <h2>Resumo do pagamento</h2>
+    <p><strong>Subtotal:</strong> R$ {{ formatarValor(valorSubtotal()) }}</p>
+    <p><strong>Desconto comercial ({{ percentualDescontoComercial }}%):</strong> − R$ {{ formatarValor(valorDescontoComercial()) }}</p>
+    <p><strong>Após desconto comercial:</strong> R$ {{ formatarValor(valorComDesconto()) }}</p>
 
     <label>Forma de pagamento
-      <select [(ngModel)]="formaPagamento">
+      <select [(ngModel)]="formaPagamento" [disabled]="!!pedido.forma_pagamento">
         <option value="PIX">PIX — 5% de desconto</option>
         <option value="CARTAO_CREDITO">Cartão de crédito — acréscimo de 3%</option>
         <option value="BOLETO">Boleto — sem alteração</option>
       </select>
     </label>
+    <p><strong>Ajuste da forma de pagamento:</strong> {{ ajustePagamento() }}</p>
+    <p class="price"><strong>Valor final:</strong> R$ {{ formatarValor(valorFinal()) }}</p>
+
     <div class="actions">
-      <button type="button" (click)="pagar()">Confirmar pagamento</button>
+      <button type="button" (click)="pagar()" [disabled]="!itens.length">Confirmar pagamento</button>
     </div>
   </section>
 } @else {

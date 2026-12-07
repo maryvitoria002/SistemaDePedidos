@@ -2,6 +2,7 @@ from django.db import transaction
 from decimal import Decimal
 
 from .models import Pedido, PedidoProduto
+from .discounts import DescontoComercial
 from .payments import PaymentFactory
 from produto.models import Produto, TipoProduto
 
@@ -92,8 +93,20 @@ class PedidoService:
             self.repository.criar_item(
                 pedido=pedido,
                 produto=produto_atualizado,
+                nome_produto=produto_atualizado.nome,
+                preco_unitario=produto_atualizado.preco,
                 quantidade=quantidade_item,
             )
+
+        desconto = DescontoComercial.maior_desconto(pedido)
+        pedido.percentual_desconto_comercial = desconto * Decimal('100')
+        pedido.valor_desconto_comercial = pedido.valor_total * desconto
+        pedido.valor_com_desconto = pedido.valor_total - pedido.valor_desconto_comercial
+        pedido.save(update_fields=[
+            'percentual_desconto_comercial',
+            'valor_desconto_comercial',
+            'valor_com_desconto',
+        ])
         return pedido
 
     def atualizar(self, pedido, **dados):
@@ -118,6 +131,8 @@ class PedidoService:
         valor = PaymentFactory.calcular(forma_pagamento, pedido.valor_com_desconto)
         pedido.forma_pagamento = forma_pagamento
         pedido.valor_pago = valor.quantize(Decimal('0.01'))
+        pedido.ajuste_pagamento = pedido.valor_pago - pedido.valor_com_desconto
+        pedido.valor_final = pedido.valor_pago
         pedido.status_pagamento = 'PAGO'
         pedido.status = 'PAGO'
         pedido.save()
@@ -132,6 +147,8 @@ class PedidoService:
 
         pedido = Pedido.objects.select_for_update().prefetch_related('itens__produto').get(pk=pedido.pk)
         for item in pedido.itens.all():
+            if item.produto_id is None:
+                continue
             produto = Produto.objects.select_for_update().get(pk=item.produto_id)
             if produto.tipo == TipoProduto.FISICO:
                 produto.estoque = (produto.estoque or 0) + item.quantidade
@@ -149,6 +166,8 @@ class PedidoService:
 
         pedido = Pedido.objects.select_for_update().prefetch_related('itens__produto').get(pk=pedido.pk)
         for item in pedido.itens.all():
+            if item.produto_id is None:
+                continue
             produto = Produto.objects.select_for_update().get(pk=item.produto_id)
             if produto.tipo == TipoProduto.FISICO:
                 produto.estoque = (produto.estoque or 0) + item.quantidade

@@ -22,7 +22,7 @@ export interface Pedido {
   cliente: string;
   status: 'CRIADO' | 'PAGO' | 'CANCELADO';
   produtos: string[];
-  itens?: PedidoItem[];
+  itens?: PedidoItemDetalhe[];
   valor_total: string;
   valor_com_desconto?: string;
   status_pagamento: 'PENDENTE' | 'PAGO' | 'CANCELADO';
@@ -40,4 +40,11 @@ export interface PaginatedResponse<T> {
 export interface PedidoItem {
   produto: string;
   quantidade: number;
+}
+
+export interface PedidoItemDetalhe {
+  produto: string | null;
+  quantidade: number;
+  nome_produto: string;
+  preco_unitario: string;
 }

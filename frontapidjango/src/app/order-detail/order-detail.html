@@ -32,26 +32,15 @@
         <tr><th>Produto</th><th>Quantidade</th><th>Valor unitário</th><th>Valor total</th></tr>
       </thead>
       <tbody>
-        @for (item of pedido.itens || []; track item.produto) {
+        @for (item of pedido.itens || []; track $index) {
           <tr>
-            <td>{{ nomeProduto(item.produto) }}</td>
+            <td>{{ nomeProduto(item) }}</td>
             <td>{{ item.quantidade }}</td>
-            <td>R$ {{ precoUnitario(item.produto) }}</td>
-            <td>R$ {{ totalProduto(item.produto, item.quantidade) }}</td>
+            <td>R$ {{ precoUnitario(item) }}</td>
+            <td>R$ {{ totalProduto(item) }}</td>
           </tr>
         } @empty {
-          @if (pedido.produtos.length) {
-            @for (id of pedido.produtos; track id) {
-              <tr>
-                <td>{{ nomeProduto(id) }}</td>
-                <td>1</td>
-                <td>R$ {{ precoUnitario(id) }}</td>
-                <td>R$ {{ precoUnitario(id) }}</td>
-              </tr>
-            }
-          } @else {
-            <tr><td colspan="4" class="muted">Este pedido não possui produtos.</td></tr>
-          }
+          <tr><td colspan="4" class="muted">Este pedido não possui produtos.</td></tr>
         }
       </tbody>
     </table>
