@@ -27,7 +27,7 @@
 
 - [Frontend Angular](frontapidjango/README.md)
 - [Backend Django](apidjango/README.md)
-- [Rotas da API](apidjango/API_ROUTES.md)
+- [Rotas da API](API_ROUTES.md)
 
 ---
 

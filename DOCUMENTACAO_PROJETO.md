@@ -128,7 +128,7 @@ Regra importante: status `PAGO` e `CANCELADO` deve ser alterado pelos endpoints 
 
 ### 3.6 API: onde encontrar cada rota
 
-As rotas completas e exemplos de payload estão em [`apidjango/API_ROUTES.md`](apidjango/API_ROUTES.md). O resumo é:
+As rotas completas, parâmetros, exemplos e formatos de erro da API consumida pelo Angular estão em [`API_ROUTES.md`](API_ROUTES.md). O resumo é:
 
 | Recurso | Lista | Cria | Consulta por ID | Atualiza | Exclui | Ações |
 |---|---|---|---|---|---|---|

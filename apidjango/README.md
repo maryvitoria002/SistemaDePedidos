@@ -168,7 +168,7 @@ Exemplo de cliente:
 |---|---|---|
 | `GET` | `/pedido/` | Lista os pedidos |
 | `GET` | `/pedido/<uuid:id>/` | Busca um pedido |
-| `POST` | `/pedido/create/` | Cria um pedido com um item |
+| `POST` | `/pedido/create/` | Cria um pedido com um ou mais itens |
 | `PUT` | `/pedido/<uuid:id>/update/` | Atualiza campos permitidos |
 | `DELETE` | `/pedido/<uuid:id>/delete/` | Remove pedidos elegíveis |
 | `POST` | `/pedido/<uuid:id>/pagar/` | Efetua o pagamento |
